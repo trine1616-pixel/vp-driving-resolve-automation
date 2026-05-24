@@ -33,6 +33,7 @@ from PySide6.QtWidgets import (
 from .config import DEFAULT_HEIGHT, DEFAULT_TIMELINE_NAME, DEFAULT_WIDTH
 from .layout import apply_9up_layout
 from .media import inspect_numbered_media
+from .premiere import export_premiere_xml
 from .rendering import (
     current_timeline_name,
     queue_segments_for_render,
@@ -87,7 +88,7 @@ class MainWindow(QMainWindow):
         header = QHBoxLayout()
         title = QLabel("VP Driving Resolve Automation")
         title.setObjectName("Title")
-        subtitle = QLabel("회차 준비, 9up 레이아웃, 다중 In/Out 프리뷰 렌더 큐를 한 곳에서 관리합니다.")
+        subtitle = QLabel("회차 준비, 9up 레이아웃, 프리뷰 렌더, Premiere 전달용 XML을 한 곳에서 관리합니다.")
         subtitle.setObjectName("Subtitle")
         title_box = QVBoxLayout()
         title_box.addWidget(title)
@@ -244,25 +245,38 @@ class MainWindow(QMainWindow):
         return group
 
     def _build_render_panel(self) -> QGroupBox:
-        group = QGroupBox("렌더")
+        group = QGroupBox("출력")
         layout = QVBoxLayout(group)
 
         render_row = QHBoxLayout()
         self.render_dir_edit = QLineEdit()
-        self.render_dir_edit.setPlaceholderText("렌더 저장 폴더")
+        self.render_dir_edit.setPlaceholderText("출력 저장 폴더")
         render_browse = QPushButton("선택")
         render_browse.clicked.connect(self.choose_render_folder)
         render_row.addWidget(self.render_dir_edit, 1)
         render_row.addWidget(render_browse)
         layout.addLayout(render_row)
 
+        xml_help = QLabel("Premiere 실제 렌더용: 싱크된 Resolve 타임라인을 FCP 7 XML로 내보냅니다.")
+        xml_help.setObjectName("Help")
+        layout.addWidget(xml_help)
+
+        xml_button = QPushButton("Premiere XML 내보내기")
+        xml_button.setObjectName("Primary")
+        xml_button.clicked.connect(self.export_premiere_xml)
+        layout.addWidget(xml_button)
+
+        preview_label = QLabel("Resolve 9up 프리뷰 렌더")
+        preview_label.setObjectName("SectionLabel")
+        layout.addWidget(preview_label)
+
         self.render_preset_combo = QComboBox()
         self.render_preset_combo.setEditable(True)
         self.render_preset_combo.addItem(CURRENT_RENDER_SETTINGS)
-        layout.addWidget(QLabel("렌더 프리셋"))
+        layout.addWidget(QLabel("프리뷰 렌더 프리셋"))
         layout.addWidget(self.render_preset_combo)
 
-        self.start_render_check = QCheckBox("큐 등록 후 바로 렌더 시작")
+        self.start_render_check = QCheckBox("프리뷰 큐 등록 후 바로 렌더 시작")
         self.start_render_check.setChecked(False)
         layout.addWidget(self.start_render_check)
 
@@ -270,7 +284,7 @@ class MainWindow(QMainWindow):
         filename_hint.setObjectName("Help")
         layout.addWidget(filename_hint)
 
-        queue = QPushButton("전체 구간 렌더 큐 등록")
+        queue = QPushButton("전체 구간 9up 프리뷰 렌더 큐 등록")
         queue.setObjectName("Primary")
         queue.clicked.connect(self.queue_render_jobs)
         layout.addWidget(queue)
@@ -309,6 +323,7 @@ class MainWindow(QMainWindow):
             QPushButton#Primary:hover { background: #1d4ed8; }
             QLabel#Title { font-size: 24px; font-weight: 800; }
             QLabel#Subtitle, QLabel#Help { color: #b9c2cf; line-height: 145%; }
+            QLabel#SectionLabel { color: #f4f7fb; font-weight: 800; margin-top: 12px; }
             QLabel#Pill {
                 background: #20242b;
                 border: 1px solid #343b46;
@@ -345,7 +360,7 @@ class MainWindow(QMainWindow):
         take_name = Path(folder).name
         self.take_timeline_edit.setText(f"{take_name}_9up_preview")
         self.layout_timeline_edit.setText(f"{take_name}_9up_preview")
-        self.render_dir_edit.setText(str(Path(folder) / "renders"))
+        self.render_dir_edit.setText(str(Path(folder) / "outputs"))
         self.scan_take_folder()
         self.load_segments_for_take()
 
@@ -386,7 +401,7 @@ class MainWindow(QMainWindow):
         self._log(f"구간 저장: {path}")
 
     def choose_render_folder(self) -> None:
-        folder = QFileDialog.getExistingDirectory(self, "렌더 저장 폴더 선택", self.render_dir_edit.text() or str(Path.home()))
+        folder = QFileDialog.getExistingDirectory(self, "출력 저장 폴더 선택", self.render_dir_edit.text() or str(Path.home()))
         if folder:
             self.render_dir_edit.setText(folder)
 
@@ -467,15 +482,15 @@ class MainWindow(QMainWindow):
 
     def queue_render_jobs(self) -> None:
         if not self.segments:
-            self._warn("렌더할 구간이 없습니다.")
+            self._warn("프리뷰 렌더할 구간이 없습니다.")
             return
         target_text = self.render_dir_edit.text().strip()
         if not target_text:
-            self._warn("렌더 저장 폴더를 선택하세요.")
+            self._warn("출력 저장 폴더를 선택하세요.")
             return
         target = Path(target_text).expanduser()
         self._run_task(
-            "렌더 큐 등록",
+            "9up 프리뷰 렌더 큐 등록",
             lambda: queue_segments_for_render(
                 self.segments,
                 target,
@@ -483,7 +498,22 @@ class MainWindow(QMainWindow):
                 height=self.height_spin.value(),
                 start_rendering=self.start_render_check.isChecked(),
             ),
-            lambda result: self._log(f"렌더 큐 등록 완료: jobs={result.job_ids}, started={result.started}"),
+            lambda result: self._log(f"9up 프리뷰 렌더 큐 등록 완료: jobs={result.job_ids}, started={result.started}"),
+        )
+
+    def export_premiere_xml(self) -> None:
+        target_text = self.render_dir_edit.text().strip()
+        if not target_text:
+            self._warn("출력 저장 폴더를 선택하세요.")
+            return
+        folder = self._take_folder()
+        take_name = folder.name if folder else self.layout_timeline_edit.text().strip()
+        timeline_name = self.layout_timeline_edit.text().strip() or DEFAULT_TIMELINE_NAME
+        target = Path(target_text).expanduser()
+        self._run_task(
+            "Premiere XML 내보내기",
+            lambda: export_premiere_xml(timeline_name, target, take_name),
+            lambda result: self._log(f"Premiere XML 내보내기 완료: {result.path} ({result.format_name})"),
         )
 
     def _refresh_segment_table(self) -> None:

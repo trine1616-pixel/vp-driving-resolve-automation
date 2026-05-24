@@ -15,6 +15,8 @@ sync_sample/
 *.m4v
 renders/
 **/renders/
+outputs/
+**/outputs/
 
 # Resolve/Fusion generated files and local app state
 *.drp
@@ -25,4 +27,3 @@ renders/
 
 # macOS
 .DS_Store
-

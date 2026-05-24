@@ -8,9 +8,14 @@ DaVinci Resolve Studio에서 9대 DJI 액션캠 드라이빙 플레이트 작업
 2. 앱에서 Resolve 타임라인을 준비합니다.
 3. Resolve에서 클립을 선택하고 `Clip > Auto Align Clips > Based on Waveform`으로 싱크를 맞춥니다.
 4. 앱에서 9up 레이아웃을 적용합니다.
-5. Resolve에서 사람이 사용 가능한 구간을 찾아 In/Out을 설정합니다.
-6. 앱에서 `현재 In/Out 추가`로 구간을 여러 개 저장합니다.
-7. 저장된 구간들을 Resolve 렌더 큐에 등록하고 필요하면 바로 렌더를 시작합니다.
+5. Premiere에서 실제 클립별 렌더를 할 수 있도록 `Premiere XML 내보내기`로 싱크된 타임라인을 FCP 7 XML로 출력합니다.
+6. Resolve에서 사람이 사용 가능한 구간을 찾아 In/Out을 설정합니다.
+7. 앱에서 `현재 In/Out 추가`로 구간을 여러 개 저장합니다.
+8. 저장된 구간들은 Resolve에서 9up 검수/공유용 프리뷰 렌더 큐로만 사용합니다.
+
+## Premiere 전달
+
+Premiere Pro는 FCPXML을 직접 가져오는 방식보다 Final Cut Pro 7 XML 호환 경로가 안전합니다. 이 도구는 Resolve의 싱크된 타임라인을 `*_premiere_sync.xml`로 내보냅니다. Premiere에서는 이 XML을 가져온 뒤 실제 사용 구간을 잡고 NotchLC 같은 특수 코덱으로 최종 렌더링합니다.
 
 ## 실행
 
@@ -28,5 +33,4 @@ python3 -m venv .venv
 
 ## 버전관리 주의
 
-원본 영상, 프록시, 렌더 결과물은 Git에 올리지 않습니다. `.gitignore`에서 `sync_sample/`, `*.MP4`, `renders/`를 제외합니다.
-
+원본 영상, 프록시, 렌더/출력 결과물은 Git에 올리지 않습니다. `.gitignore`에서 `sync_sample/`, `*.MP4`, `renders/`, `outputs/`를 제외합니다.
