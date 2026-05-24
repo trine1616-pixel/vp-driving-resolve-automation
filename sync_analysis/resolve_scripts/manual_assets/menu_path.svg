@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="300" viewBox="0 0 960 300" role="img" aria-labelledby="title desc">
+  <title id="title">Resolve 메뉴 경로</title>
+  <desc id="desc">Workspace, Scripts, Utility, Apply 9up Preview Layout 메뉴 경로.</desc>
+  <rect width="960" height="300" fill="#111827"/>
+  <g font-family="Inter, Apple SD Gothic Neo, Pretendard, Arial, sans-serif">
+    <text x="48" y="54" font-size="28" font-weight="700" fill="#ffffff">DaVinci Resolve 메뉴 경로</text>
+    <g transform="translate(48 102)">
+      <rect width="200" height="72" rx="10" fill="#1f2937" stroke="#475569"/>
+      <text x="100" y="44" font-size="18" fill="#e5e7eb" text-anchor="middle">Workspace</text>
+      <text x="282" y="45" font-size="28" fill="#94a3b8" text-anchor="middle">›</text>
+      <rect x="320" width="160" height="72" rx="10" fill="#1f2937" stroke="#475569"/>
+      <text x="400" y="44" font-size="18" fill="#e5e7eb" text-anchor="middle">Scripts</text>
+      <text x="514" y="45" font-size="28" fill="#94a3b8" text-anchor="middle">›</text>
+      <rect x="552" width="160" height="72" rx="10" fill="#1f2937" stroke="#475569"/>
+      <text x="632" y="44" font-size="18" fill="#e5e7eb" text-anchor="middle">Utility</text>
+      <text x="746" y="45" font-size="28" fill="#94a3b8" text-anchor="middle">›</text>
+      <rect x="784" width="128" height="72" rx="10" fill="#2563eb" stroke="#60a5fa"/>
+      <text x="848" y="34" font-size="14" fill="#ffffff" text-anchor="middle">Apply 9up</text>
+      <text x="848" y="54" font-size="14" fill="#ffffff" text-anchor="middle">Preview</text>
+    </g>
+    <text x="48" y="238" font-size="16" fill="#cbd5e1">메뉴가 안 보이면 Resolve를 완전히 종료(Cmd+Q)한 뒤 다시 실행하세요.</text>
+  </g>
+</svg>

@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# Source camera media and generated video
+sync_sample/
+*.MP4
+*.mp4
+*.MOV
+*.mov
+*.mxf
+*.avi
+*.m4v
+renders/
+**/renders/
+
+# Resolve/Fusion generated files and local app state
+*.drp
+*.dra/
+*.gallery/
+*.cache/
+*.log
+
+# macOS
+.DS_Store
+

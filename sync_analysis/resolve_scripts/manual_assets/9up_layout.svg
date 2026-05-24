@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="720" viewBox="0 0 960 720" role="img" aria-labelledby="title desc">
+  <title id="title">9분할 카메라 배치</title>
+  <desc id="desc">상단 10, 12, 02. 중단 09, 14, 03. 하단 08, 06, 04 순서의 3x3 배치도.</desc>
+  <rect width="960" height="720" fill="#17191f"/>
+  <g transform="translate(42 42)">
+    <rect x="0" y="0" width="876" height="636" rx="16" fill="#232833" stroke="#596071" stroke-width="2"/>
+    <g font-family="Inter, Apple SD Gothic Neo, Pretendard, Arial, sans-serif" text-anchor="middle">
+      <g font-size="28" font-weight="700" fill="#f5f7fb">
+        <text x="146" y="72">10</text>
+        <text x="438" y="72">12</text>
+        <text x="730" y="72">02</text>
+        <text x="146" y="284">09</text>
+        <text x="438" y="284">14</text>
+        <text x="730" y="284">03</text>
+        <text x="146" y="496">08</text>
+        <text x="438" y="496">06</text>
+        <text x="730" y="496">04</text>
+      </g>
+      <g font-size="15" fill="#aeb7c8">
+        <text x="146" y="106">상단 좌</text>
+        <text x="438" y="106">전방</text>
+        <text x="730" y="106">전방 우측</text>
+        <text x="146" y="318">좌측</text>
+        <text x="438" y="318">천장</text>
+        <text x="730" y="318">우측</text>
+        <text x="146" y="530">후방 좌측</text>
+        <text x="438" y="530">후방 기준</text>
+        <text x="730" y="530">후방 우측</text>
+      </g>
+    </g>
+    <g fill="none" stroke="#596071" stroke-width="2">
+      <path d="M292 0v636M584 0v636M0 212h876M0 424h876"/>
+    </g>
+    <g fill="#3b82f6" opacity="0.16">
+      <rect x="292" y="424" width="292" height="212"/>
+    </g>
+    <text x="438" y="608" font-family="Inter, Apple SD Gothic Neo, Pretendard, Arial, sans-serif" font-size="14" fill="#9fb4ff" text-anchor="middle">06 후방 기준 각도</text>
+  </g>
+</svg>

@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DaVinci Resolve 9up Preview Layout 설치 및 사용 매뉴얼</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f5f7fb;
+      --paper: #ffffff;
+      --ink: #172033;
+      --muted: #5f6b7a;
+      --line: #d8dee9;
+      --code: #111827;
+      --accent: #2563eb;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.65;
+    }
+    main {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 48px 24px 80px;
+    }
+    header {
+      padding: 36px;
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.06);
+    }
+    h1 {
+      margin: 0 0 12px;
+      font-size: 34px;
+      line-height: 1.18;
+      letter-spacing: 0;
+    }
+    h2 {
+      margin: 44px 0 16px;
+      font-size: 24px;
+      letter-spacing: 0;
+    }
+    h3 {
+      margin: 28px 0 10px;
+      font-size: 18px;
+      letter-spacing: 0;
+    }
+    p { margin: 10px 0; }
+    .lead { color: var(--muted); font-size: 17px; }
+    section {
+      margin-top: 24px;
+      padding: 28px;
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+    }
+    img {
+      width: 100%;
+      height: auto;
+      display: block;
+      margin: 18px 0;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.94em;
+      background: #eef2f7;
+      padding: 0.12em 0.36em;
+      border-radius: 5px;
+    }
+    pre {
+      overflow-x: auto;
+      padding: 18px;
+      color: #e5e7eb;
+      background: var(--code);
+      border-radius: 12px;
+      line-height: 1.45;
+    }
+    pre code {
+      background: transparent;
+      color: inherit;
+      padding: 0;
+      border-radius: 0;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 14px 0;
+      font-size: 15px;
+    }
+    th, td {
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      text-align: left;
+    }
+    th { background: #f1f5f9; }
+    .note {
+      padding: 14px 16px;
+      background: #eff6ff;
+      border-left: 4px solid var(--accent);
+      border-radius: 8px;
+      color: #1e3a8a;
+    }
+    ol, ul { padding-left: 24px; }
+    a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>DaVinci Resolve 9up Preview Layout 설치 및 사용 매뉴얼</h1>
+      <p class="lead">멀티캠 싱크가 끝난 드라이빙 플레이트 클립을 <code>9up_preview</code> 타임라인에서 3x3 프리뷰 배치로 자동 정렬하는 스크립트입니다.</p>
+    </header>
+
+    <section>
+      <h2>1. 이 스크립트가 하는 일</h2>
+      <p>현재 Resolve 프로젝트에서 이름이 <code>9up_preview</code>인 타임라인을 찾고, 각 비디오 클립의 파일명 앞 카메라 번호를 읽어 3x3 위치로 자동 배치합니다.</p>
+      <ul>
+        <li>타임라인 해상도: <code>3840 x 2880</code></li>
+        <li>각 클립 Zoom: <code>0.333333</code></li>
+        <li>클립 이름 예: <code>02_DJI_...</code> 또는 <code>CAM02 02_DJI_...</code></li>
+      </ul>
+      <img src="manual_assets/9up_layout.svg" alt="9분할 카메라 배치도">
+    </section>
+
+    <section>
+      <h2>2. 카메라 배치표</h2>
+      <table>
+        <thead>
+          <tr><th>위치</th><th>좌</th><th>중앙</th><th>우</th></tr>
+        </thead>
+        <tbody>
+          <tr><th>상단</th><td>10</td><td>12</td><td>02</td></tr>
+          <tr><th>중단</th><td>09</td><td>14 천장</td><td>03</td></tr>
+          <tr><th>하단</th><td>08</td><td>06 후방 기준</td><td>04</td></tr>
+        </tbody>
+      </table>
+      <p class="note">06은 후방 기준 각도입니다. 싱크 검수 시 하단 중앙 06을 기준으로 주변 차량 움직임, 진동, 노면 패턴을 비교하면 좋습니다.</p>
+    </section>
+
+    <section>
+      <h2>3. 설치 파일</h2>
+      <p>다른 Mac으로 옮길 때 아래 파일들을 같은 폴더 구조로 복사하세요.</p>
+      <pre><code>sync_analysis/apply_resolve_9up_layout.py
+sync_analysis/resolve_scripts/Apply 9up Preview Layout.lua
+sync_analysis/resolve_scripts/install_9up_layout_mac.sh
+sync_analysis/resolve_scripts/README_9UP_LAYOUT_KR.html</code></pre>
+    </section>
+
+    <section>
+      <h2>4. Mac 설치 방법</h2>
+      <img src="manual_assets/install_flow.svg" alt="설치 흐름도">
+      <ol>
+        <li>DaVinci Resolve를 완전히 종료합니다. 창 닫기가 아니라 <code>Cmd + Q</code>로 종료하세요.</li>
+        <li>Terminal을 엽니다.</li>
+        <li>복사한 프로젝트 폴더의 설치 스크립트 위치로 이동합니다.</li>
+      </ol>
+      <pre><code>cd /path/to/vp_driving/sync_analysis/resolve_scripts
+chmod +x install_9up_layout_mac.sh
+./install_9up_layout_mac.sh</code></pre>
+      <p>설치가 끝나면 Resolve를 다시 실행합니다.</p>
+    </section>
+
+    <section>
+      <h2>5. Resolve에서 실행</h2>
+      <p>Resolve 재시작 후 아래 메뉴로 실행합니다.</p>
+      <img src="manual_assets/menu_path.svg" alt="DaVinci Resolve 메뉴 경로">
+      <pre><code>Workspace &gt; Scripts &gt; Utility &gt; Apply 9up Preview Layout</code></pre>
+      <p>스크립트 실행 전에는 <code>9up_preview</code> 타임라인을 만들어두고, 싱크된 9개 카메라 클립을 비디오 트랙에 올려두세요.</p>
+    </section>
+
+    <section>
+      <h2>6. 메뉴가 안 보일 때</h2>
+      <ol>
+        <li>Resolve를 <code>Cmd + Q</code>로 완전히 종료 후 다시 실행합니다.</li>
+        <li><code>DaVinci Resolve &gt; Preferences &gt; System &gt; General</code>에서 스크립팅 옵션을 확인합니다.</li>
+        <li><code>External scripting using</code> 옵션이 있으면 <code>Local</code>로 설정하고 저장 후 재시작합니다.</li>
+      </ol>
+      <p>그래도 안 보이면 Terminal에서 직접 실행할 수 있습니다.</p>
+      <pre><code>RESOLVE_SCRIPT_API="/Library/Application Support/Blackmagic Design/DaVinci Resolve/Developer/Scripting" \
+RESOLVE_SCRIPT_LIB="/Applications/DaVinci Resolve/DaVinci Resolve.app/Contents/Libraries/Fusion/fusionscript.so" \
+PYTHONPATH="/Library/Application Support/Blackmagic Design/DaVinci Resolve/Developer/Scripting/Modules" \
+python3 /path/to/vp_driving/sync_analysis/apply_resolve_9up_layout.py \
+  --timeline-name 9up_preview \
+  --width 3840 \
+  --height 2880</code></pre>
+    </section>
+
+    <section>
+      <h2>7. 렌더링</h2>
+      <ol>
+        <li><code>9up_preview</code> 타임라인에서 시작점으로 이동하고 <code>I</code>를 누릅니다.</li>
+        <li>끝점으로 이동하고 <code>O</code>를 누릅니다.</li>
+        <li>Deliver 페이지로 이동합니다.</li>
+        <li>Range를 <code>In/Out Range</code>로 설정합니다.</li>
+        <li>프리뷰용이면 <code>MP4 / H.264</code>를 추천합니다.</li>
+        <li><code>Add to Render Queue</code> 후 <code>Render All</code>을 실행합니다.</li>
+      </ol>
+    </section>
+
+    <section>
+      <h2>8. 촬영 회차별 반복 작업 자동화</h2>
+      <p>촬영 회차마다 9개 파일을 하나의 폴더에 모으고, 파일명 앞에 카메라 번호를 붙여두면 준비 작업을 자동화할 수 있습니다.</p>
+      <p>예시 폴더:</p>
+      <pre><code>take_001/
+  02_DJI_....MP4
+  03_DJI_....MP4
+  04_DJI_....MP4
+  06_DJI_....MP4
+  08_DJI_....MP4
+  09_DJI_....MP4
+  10_DJI_....MP4
+  12_DJI_....MP4
+  14_DJI_....MP4</code></pre>
+      <p>Resolve를 열어둔 상태에서 Terminal에서 실행합니다.</p>
+      <pre><code>RESOLVE_SCRIPT_API="/Library/Application Support/Blackmagic Design/DaVinci Resolve/Developer/Scripting" \
+RESOLVE_SCRIPT_LIB="/Applications/DaVinci Resolve/DaVinci Resolve.app/Contents/Libraries/Fusion/fusionscript.so" \
+PYTHONPATH="/Library/Application Support/Blackmagic Design/DaVinci Resolve/Developer/Scripting/Modules" \
+python3 /path/to/vp_driving/sync_analysis/prepare_resolve_9up_take.py \
+  /path/to/take_001 \
+  --timeline-name take_001_9up_preview</code></pre>
+      <p>스크립트가 자동으로 처리하는 작업:</p>
+      <ul>
+        <li>소스 bin 생성</li>
+        <li>9개 클립 임포트</li>
+        <li>새 타임라인 생성</li>
+        <li>클립을 비디오/오디오 트랙별로 쌓기</li>
+        <li>9분할 프리뷰 레이아웃 적용</li>
+      </ul>
+      <p>그다음 Resolve에서 직접 할 작업:</p>
+      <ol>
+        <li>새로 생성된 타임라인에서 모든 클립을 선택합니다.</li>
+        <li><code>Clip &gt; Auto Align Clips &gt; Based on Waveform</code>을 실행합니다.</li>
+        <li>싱크가 맞았는지 9분할 뷰로 확인합니다.</li>
+        <li>필요하면 <code>Workspace &gt; Scripts &gt; Utility &gt; Apply 9up Preview Layout</code>을 다시 실행합니다.</li>
+        <li>In/Out을 잡고 렌더합니다.</li>
+      </ol>
+      <p class="note">멀티캠 클립을 만들 필요는 없습니다. 이 워크플로는 일반 타임라인에서 바로 싱크 확인과 9분할 프리뷰 렌더를 하기 위한 방식입니다.</p>
+    </section>
+
+    <section>
+      <h2>9. GUI 자동화 툴</h2>
+      <p>Terminal 명령 대신 간단한 GUI로 같은 작업을 실행할 수 있습니다.</p>
+      <pre><code>/path/to/vp_driving/sync_analysis/launch_resolve_automation_gui.command</code></pre>
+      <p>GUI의 첫 번째 탭 <code>회차 준비</code>는 번호가 붙은 카메라 클립 폴더를 선택해서 Resolve에 bin과 9up 타임라인을 만듭니다.</p>
+      <p>두 번째 탭 <code>9up 레이아웃</code>은 이미 만들어진 타임라인에 3x3 배치를 다시 적용합니다.</p>
+      <p>GUI를 실행하기 전에 DaVinci Resolve와 대상 프로젝트가 열려 있어야 합니다.</p>
+    </section>
+  </main>
+</body>
+</html>
