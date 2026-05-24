@@ -7,6 +7,7 @@ from .config import (
     DEFAULT_HEIGHT,
     DEFAULT_TIMELINE_START_FRAME,
     DEFAULT_WIDTH,
+    SYNC_TRACK_ORDER,
 )
 from .layout import apply_9up_layout
 from .media import camera_id, collect_numbered_media
@@ -32,6 +33,9 @@ def prepare_9up_take(
     files, _by_camera, missing = collect_numbered_media(folder)
     if not files:
         raise ValueError(f"No numbered camera media found in: {folder}")
+
+    sync_order = {camera: index for index, camera in enumerate(SYNC_TRACK_ORDER)}
+    files = sorted(files, key=lambda path: sync_order.get(camera_id(path.name) or "", len(sync_order)))
 
     base_name = timeline_name or Path(folder).name
     source_bin_name = bin_name or f"{base_name}_sources"
@@ -101,4 +105,3 @@ def prepare_9up_take(
         imported_cameras=[cam for cam, _ in imported_items if cam],
         missing_cameras=missing,
     )
-

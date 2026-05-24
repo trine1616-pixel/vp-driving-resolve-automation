@@ -30,7 +30,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .config import DEFAULT_HEIGHT, DEFAULT_TIMELINE_NAME, DEFAULT_WIDTH
+from .config import DEFAULT_HEIGHT, DEFAULT_SYNC_REFERENCE_CAMERA, DEFAULT_TIMELINE_NAME, DEFAULT_WIDTH
 from .layout import apply_9up_layout
 from .media import inspect_numbered_media
 from .premiere import export_premiere_xml
@@ -151,7 +151,7 @@ class MainWindow(QMainWindow):
         layout.addLayout(form)
 
         self.apply_layout_check = QCheckBox("준비 후 9up 레이아웃 바로 적용")
-        self.apply_layout_check.setChecked(True)
+        self.apply_layout_check.setChecked(False)
         layout.addWidget(self.apply_layout_check)
 
         self.camera_table = QTableWidget(0, 3)
@@ -174,7 +174,7 @@ class MainWindow(QMainWindow):
         note = QLabel(
             "1. 회차 타임라인 준비 후 Resolve에서 클립 전체 선택\n"
             "2. Clip > Auto Align Clips > Based on Waveform 실행\n"
-            "3. 싱크 확인 후 아래 버튼으로 9up 배치를 재적용"
+            f"3. 기준 카메라는 {DEFAULT_SYNC_REFERENCE_CAMERA}입니다. 싱크 확인 후 9up 배치를 적용"
         )
         note.setObjectName("Help")
         layout.addWidget(note)

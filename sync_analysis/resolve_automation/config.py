@@ -10,6 +10,8 @@ MAC_SCRIPT_LIB = Path("/Applications/DaVinci Resolve/DaVinci Resolve.app/Content
 MAC_MODULES = MAC_SCRIPT_API / "Modules"
 
 CAMERA_ORDER = ["10", "12", "02", "09", "14", "03", "08", "06", "04"]
+SYNC_TRACK_ORDER = ["06", "04", "08", "10", "12", "02", "09", "14", "03"]
+DEFAULT_SYNC_REFERENCE_CAMERA = "06"
 
 LAYOUT_GRID = {
     "10": (-1, 1), "12": (0, 1), "02": (1, 1),
@@ -31,4 +33,3 @@ def configure_resolve_environment() -> None:
     os.environ.setdefault("RESOLVE_SCRIPT_LIB", str(MAC_SCRIPT_LIB))
     if str(MAC_MODULES) not in sys.path:
         sys.path.append(str(MAC_MODULES))
-
