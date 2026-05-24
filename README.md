@@ -5,17 +5,17 @@ DaVinci Resolve Studio에서 9대 DJI 액션캠 드라이빙 플레이트 작업
 ## 주요 흐름
 
 1. 번호가 붙은 회차 폴더를 선택합니다. 예: `02_`, `03_`, `04_`, `06_`, `08_`, `09_`, `10_`, `12_`, `14_`
-2. 앱에서 Resolve 타임라인을 준비합니다.
-3. Resolve에서 클립을 선택하고 `Clip > Auto Align Clips > Based on Waveform`으로 싱크를 맞춥니다. 앱이 만드는 타임라인은 후방 카메라 `06`을 기준 트랙으로 먼저 배치합니다.
-4. 앱에서 9up 레이아웃을 적용합니다.
-5. Premiere에서 실제 클립별 렌더를 할 수 있도록 `Premiere XML 내보내기`로 싱크된 타임라인을 FCP 7 XML로 출력합니다.
-6. Resolve에서 사람이 사용 가능한 구간을 찾아 In/Out을 설정합니다.
-7. 앱에서 `현재 In/Out 추가`로 구간을 여러 개 저장합니다.
-8. 저장된 구간들은 Resolve에서 9up 검수/공유용 프리뷰 렌더 큐로만 사용합니다.
+2. `Premiere 회차 준비`를 누르면 MP4 내장 타임코드 기준으로 Premiere용 XML을 생성합니다.
+3. Premiere에는 `take_sync_master`와 `take_9up_preview` 두 시퀀스가 준비됩니다.
+4. Resolve가 필요하면 `Resolve 회차 준비`로 9up 프리뷰 확인용 타임라인을 따로 준비합니다.
+5. Resolve에서 사람이 사용 가능한 구간을 찾아 In/Out을 설정하면 앱에서 `현재 In/Out 추가`로 구간을 여러 개 저장할 수 있습니다.
+6. 저장된 구간들은 Resolve에서 9up 검수/공유용 프리뷰 렌더 큐로만 사용합니다.
 
 ## Premiere 전달
 
-Premiere Pro는 FCPXML을 직접 가져오는 방식보다 Final Cut Pro 7 XML 호환 경로가 안전합니다. 이 도구는 Resolve의 싱크된 타임라인을 `*_premiere_sync.xml`로 내보냅니다. Premiere에서는 이 XML을 가져온 뒤 실제 사용 구간을 잡고 NotchLC 같은 특수 코덱으로 최종 렌더링합니다.
+Premiere Pro는 FCPXML을 직접 가져오는 방식보다 Final Cut Pro 7 XML 호환 경로가 안전합니다. `Premiere 회차 준비`는 Resolve 없이 `*_premiere_9up.xml`을 만들고, 가능하면 Premiere Pro 2026으로 바로 엽니다. Premiere에서는 이 XML을 가져온 뒤 실제 사용 구간을 잡고 NotchLC 같은 특수 코덱으로 최종 렌더링합니다.
+
+`Premiere XML 내보내기`는 Resolve에서 이미 만든 타임라인을 Premiere로 넘길 때 사용하는 별도 기능입니다.
 
 ## 싱크 주의
 

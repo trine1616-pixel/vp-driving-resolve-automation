@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import traceback
+import subprocess
 from pathlib import Path
 from typing import Callable
 
@@ -34,6 +35,7 @@ from .config import DEFAULT_HEIGHT, DEFAULT_SYNC_REFERENCE_CAMERA, DEFAULT_TIMEL
 from .layout import apply_9up_layout
 from .media import inspect_numbered_media
 from .premiere import export_premiere_xml
+from .premiere_prepare import prepare_premiere_9up_xml
 from .rendering import (
     current_timeline_name,
     queue_segments_for_render,
@@ -144,10 +146,19 @@ class MainWindow(QMainWindow):
         self.camera_table.setEditTriggers(QTableWidget.NoEditTriggers)
         layout.addWidget(self.camera_table, 1)
 
-        prepare = QPushButton("회차 타임라인 준비")
-        prepare.setObjectName("Primary")
-        prepare.clicked.connect(self.prepare_take)
-        layout.addWidget(prepare)
+        resolve_prepare = QPushButton("Resolve 회차 준비")
+        resolve_prepare.setObjectName("Primary")
+        resolve_prepare.clicked.connect(self.prepare_take)
+        layout.addWidget(resolve_prepare)
+
+        premiere_help = QLabel("타임코드 기준 9트랙 싱크 + 9up 프리뷰 시퀀스를 Premiere용으로 만듭니다.")
+        premiere_help.setObjectName("Help")
+        layout.addWidget(premiere_help)
+
+        premiere_prepare = QPushButton("Premiere 회차 준비")
+        premiere_prepare.setObjectName("Primary")
+        premiere_prepare.clicked.connect(self.prepare_premiere_take)
+        layout.addWidget(premiere_prepare)
         return group
 
     def _build_sync_panel(self) -> QGroupBox:
@@ -248,6 +259,15 @@ class MainWindow(QMainWindow):
         xml_button.setObjectName("Primary")
         xml_button.clicked.connect(self.export_premiere_xml)
         layout.addWidget(xml_button)
+
+        self.last_premiere_xml_edit = QLineEdit()
+        self.last_premiere_xml_edit.setReadOnly(True)
+        self.last_premiere_xml_edit.setPlaceholderText("최근 생성된 Premiere XML")
+        layout.addWidget(self.last_premiere_xml_edit)
+
+        reveal_button = QPushButton("Finder에서 보기")
+        reveal_button.clicked.connect(self.reveal_last_premiere_xml)
+        layout.addWidget(reveal_button)
 
         preview_label = QLabel("Resolve 9up 프리뷰 렌더")
         preview_label.setObjectName("SectionLabel")
@@ -405,6 +425,32 @@ class MainWindow(QMainWindow):
             lambda result: self._after_prepare(result),
         )
 
+    def prepare_premiere_take(self) -> None:
+        folder = self._take_folder(required=True)
+        if folder is None:
+            return
+        target_text = self.render_dir_edit.text().strip()
+        target = Path(target_text).expanduser() if target_text else folder / "outputs"
+        self._run_task(
+            "Premiere 회차 준비",
+            lambda: prepare_premiere_9up_xml(
+                folder,
+                output_dir=target,
+                width=self.width_spin.value(),
+                height=self.height_spin.value(),
+                open_in_premiere=True,
+            ),
+            self._after_premiere_prepare,
+        )
+
+    def _after_premiere_prepare(self, result) -> None:
+        self.last_premiere_xml_edit.setText(str(result.xml_path))
+        self._log(
+            "Premiere 회차 준비 완료: "
+            f"{result.xml_path} / clips={len(result.clips)} / "
+            f"missing={result.missing_cameras or '없음'} / opened={result.opened}"
+        )
+
     def _after_prepare(self, result) -> None:
         self.layout_timeline_edit.setText(result.timeline_name)
         self.resolve_status.setText("Resolve: 준비 완료")
@@ -497,8 +543,23 @@ class MainWindow(QMainWindow):
         self._run_task(
             "Premiere XML 내보내기",
             lambda: export_premiere_xml(timeline_name, target, take_name),
-            lambda result: self._log(f"Premiere XML 내보내기 완료: {result.path} ({result.format_name})"),
+            lambda result: self._after_resolve_premiere_export(result),
         )
+
+    def _after_resolve_premiere_export(self, result) -> None:
+        self.last_premiere_xml_edit.setText(str(result.path))
+        self._log(f"Premiere XML 내보내기 완료: {result.path} ({result.format_name})")
+
+    def reveal_last_premiere_xml(self) -> None:
+        path_text = self.last_premiere_xml_edit.text().strip()
+        if not path_text:
+            self._warn("최근 생성된 Premiere XML이 없습니다.")
+            return
+        path = Path(path_text).expanduser()
+        if not path.exists():
+            self._warn("Premiere XML 파일을 찾을 수 없습니다.")
+            return
+        subprocess.run(["open", "-R", str(path)], check=False)
 
     def _refresh_segment_table(self) -> None:
         self.segment_table.setRowCount(len(self.segments))
