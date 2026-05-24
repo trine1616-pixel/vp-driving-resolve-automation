@@ -1,39 +1,78 @@
-# VP Driving Resolve Automation
+# VP Driving 9up TC Prep
 
-DaVinci Resolve Studio에서 9대 DJI 액션캠 드라이빙 플레이트 작업을 자동화하기 위한 도구입니다.
+9대 DJI 액션캠 드라이빙 플레이트 클립을 Premiere Pro에서 바로 확인할 수 있도록 준비하는 단일 목적 도구입니다.
 
-## 주요 흐름
+## 하는 일
 
-1. 번호가 붙은 회차 폴더를 선택합니다. 예: `02_`, `03_`, `04_`, `06_`, `08_`, `09_`, `10_`, `12_`, `14_`
-2. `Premiere 회차 준비`를 누르면 MP4 내장 타임코드 기준으로 Premiere용 XML을 생성합니다.
-3. Premiere에는 `take_sync_master`와 `take_9up_preview` 두 시퀀스가 준비됩니다.
-4. Resolve가 필요하면 `Resolve 회차 준비`로 9up 프리뷰 확인용 타임라인을 따로 준비합니다.
-5. Resolve에서 사람이 사용 가능한 구간을 찾아 In/Out을 설정하면 앱에서 `현재 In/Out 추가`로 구간을 여러 개 저장할 수 있습니다.
-6. 저장된 구간들은 Resolve에서 9up 검수/공유용 프리뷰 렌더 큐로만 사용합니다.
+1. 회차 폴더에서 `02_`, `03_`, `04_`, `06_`, `08_`, `09_`, `10_`, `12_`, `14_`로 시작하는 클립을 감지합니다.
+2. 각 MP4의 내장 타임코드를 읽고 가장 이른 타임코드를 기준으로 클립 위치를 계산합니다.
+3. Premiere용 Final Cut Pro 7 XML을 생성합니다.
+4. Premiere XML 안에는 `take_9up_preview` 시퀀스 하나가 들어갑니다.
+5. Premiere 시퀀스는 9개 비디오 트랙을 3x3 멀티뷰로 배치하고, 원본 오디오 트랙도 같이 포함합니다.
+6. Resolve에서는 같은 회차 폴더로 9up 확인용 타임라인을 만들거나, 현재 타임라인에 9up 레이아웃만 다시 적용할 수 있습니다.
+7. Premiere에서 싱크와 In/Out을 잡은 9up 시퀀스를 XML로 내보내면, 카메라별 원본 렌더용 시퀀스 9개를 새 XML로 만들 수 있습니다.
 
-## Premiere 전달
+## 9up 배치
 
-Premiere Pro는 FCPXML을 직접 가져오는 방식보다 Final Cut Pro 7 XML 호환 경로가 안전합니다. `Premiere 회차 준비`는 Resolve 없이 `*_premiere_9up.xml`을 만들고, 가능하면 Premiere Pro 2026으로 바로 엽니다. Premiere에서는 이 XML을 가져온 뒤 실제 사용 구간을 잡고 NotchLC 같은 특수 코덱으로 최종 렌더링합니다.
+| 상단 | 상단 | 상단 |
+| --- | --- | --- |
+| `10` | `12` | `02` |
+| `09` | `14` | `03` |
+| `08` | `06` | `04` |
 
-`Premiere XML 내보내기`는 Resolve에서 이미 만든 타임라인을 Premiere로 넘길 때 사용하는 별도 기능입니다.
+## 사용 방법
 
-## 싱크 주의
-
-Resolve의 멀티캠 생성 싱크와 타임라인 위 `Auto Align Clips`는 실패 조건이 다릅니다. 멀티캠 싱크가 성공한 클립도 타임라인 Auto Align에서는 기준 클립, 트랙 순서, 선택 상태에 따라 실패할 수 있습니다. 현재 앱은 `06`을 기준 트랙으로 먼저 놓고, 싱크가 끝난 뒤 9up 레이아웃을 적용하는 흐름을 기본값으로 사용합니다.
-
-## 실행
+이미지 포함 한글 매뉴얼은 [docs/manual.html](docs/manual.html)에 있습니다.
 
 ```bash
-cd sync_analysis
+cd /Users/trine/Documents/vp_driving/sync_analysis
 ./launch_resolve_automation_gui.command
 ```
 
-첫 실행 전에는 프로젝트 루트에서 의존성을 설치합니다.
+앱에서 다음 순서로 사용합니다.
+
+1. `폴더 선택`으로 회차 폴더를 선택합니다.
+2. 누락/중복 카메라가 없는지 확인합니다.
+3. 필요하면 시퀀스 해상도를 조정합니다.
+4. Resolve에서 확인할 때는 `Resolve 회차 준비` 또는 `9up 적용`을 사용합니다.
+5. Premiere로 넘길 때는 `Premiere 9up TC 준비`를 누릅니다.
+6. 생성된 XML은 기본적으로 `회차폴더/outputs/{take_name}_premiere_9up.xml`에 저장됩니다.
+7. Premiere에서 9up 시퀀스의 싱크를 수정한 뒤 FCP 7 XML로 내보냅니다.
+8. 앱의 `원본 렌더` 탭에서 그 XML, 렌더 이름, In/Out 프레임 또는 타임코드를 입력하고 `카메라별 원본 시퀀스 생성`을 누릅니다.
+
+Premiere의 FCP 7 XML은 시퀀스 In/Out 점을 저장하지 않는 경우가 많습니다. 그래서 `원본 렌더` 탭의 In/Out 입력칸을 비우면 XML 전체 구간을 사용합니다.
+
+`원본 렌더` 탭에서 생성되는 시퀀스명은 `카메라번호_렌더 이름`입니다. 예: `02_지정한_이름`. 이 시퀀스들은 9up용 Scale/Position 값을 제거하고, 선택 구간 기준의 원래 싱크 위치와 source in/out을 보존한 원본 클립으로 배치합니다. Premiere 또는 Media Encoder에서 카메라별 렌더를 걸 때 사용합니다.
+
+`생성 후 Premiere Pro 2026으로 열기`가 켜져 있으면 XML 생성 후 Premiere import가 바로 시작됩니다. 자동 열기가 실패하면 `Finder에서 보기`로 XML 위치를 열고 Premiere에서 직접 Import하면 됩니다.
+
+## 설치
+
+첫 실행 전 프로젝트 루트에서 Python 가상환경과 의존성을 준비합니다.
 
 ```bash
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 ```
+
+이 도구는 미디어 정보를 읽기 위해 `ffprobe`를 사용합니다. `ffprobe`가 없다면 Homebrew로 설치합니다.
+
+```bash
+brew install ffmpeg
+```
+
+## 범위
+
+현재 버전은 한 가지 작업 흐름에 집중합니다.
+
+- Premiere용 9up 레이아웃 XML 생성
+- MP4 내장 타임코드 기반 싱크 배치
+- 원본 오디오 트랙 포함
+- Resolve용 9up 확인 타임라인 준비
+- 현재 Resolve 타임라인에 9up 레이아웃 적용
+- Premiere용 카메라별 원본 렌더 시퀀스 XML 생성
+
+Resolve In/Out 구간 관리와 Resolve 렌더 큐 기능은 앱 화면에서 제거했습니다.
 
 ## 버전관리 주의
 

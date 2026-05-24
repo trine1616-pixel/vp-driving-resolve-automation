@@ -96,19 +96,6 @@ def build_premiere_9up_xml(
 
     children.append(
         _build_sequence(
-            name=f"{take_name}_sync_master",
-            clips=clips,
-            duration=sequence_duration,
-            start_timecode=start_tc,
-            start_timecode_frame=start_tc_frame,
-            width=width,
-            height=height,
-            apply_9up=False,
-            include_audio=True,
-        )
-    )
-    children.append(
-        _build_sequence(
             name=f"{take_name}_9up_preview",
             clips=clips,
             duration=sequence_duration,
@@ -117,7 +104,7 @@ def build_premiere_9up_xml(
             width=width,
             height=height,
             apply_9up=True,
-            include_audio=False,
+            include_audio=True,
         )
     )
 
@@ -275,7 +262,7 @@ def _build_audio_clipitem(clip: PremiereClipInfo, sequence_name: str, track_inde
     clip_id = f"{sequence_name}-a-{clip.camera}"
     item = ET.Element("clipitem", {"id": clip_id})
     _append_clip_common(item, clip, clip_id)
-    item.append(_build_file(clip, f"{sequence_name}-file-{clip.camera}", include_details=False))
+    item.append(_build_file(clip, f"{sequence_name}-audio-file-{clip.camera}", include_details=True))
     source = ET.SubElement(item, "sourcetrack")
     ET.SubElement(source, "mediatype").text = "audio"
     ET.SubElement(source, "trackindex").text = "1"
@@ -288,7 +275,7 @@ def _build_audio_clipitem(clip: PremiereClipInfo, sequence_name: str, track_inde
 
 
 def _append_clip_common(parent: ET.Element, clip: PremiereClipInfo, name: str) -> None:
-    ET.SubElement(parent, "name").text = f"CAM{clip.camera} {clip.name}"
+    ET.SubElement(parent, "name").text = clip.name
     ET.SubElement(parent, "duration").text = str(clip.duration_frames)
     _append_rate(parent)
     ET.SubElement(parent, "start").text = str(clip.timeline_start)

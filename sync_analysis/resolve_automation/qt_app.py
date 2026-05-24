@@ -1,17 +1,16 @@
 from __future__ import annotations
 
-import traceback
 import subprocess
+import traceback
 from pathlib import Path
 from typing import Callable
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QApplication,
+    QAbstractItemView,
     QCheckBox,
-    QComboBox,
     QFileDialog,
-    QFormLayout,
     QFrame,
     QGridLayout,
     QGroupBox,
@@ -24,6 +23,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QSizePolicy,
     QSpinBox,
+    QTabWidget,
     QTableWidget,
     QTableWidgetItem,
     QTextEdit,
@@ -31,165 +31,117 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .config import DEFAULT_HEIGHT, DEFAULT_SYNC_REFERENCE_CAMERA, DEFAULT_TIMELINE_NAME, DEFAULT_WIDTH
+from .config import CAMERA_ORDER, DEFAULT_HEIGHT, DEFAULT_TIMELINE_NAME, DEFAULT_WIDTH
 from .layout import apply_9up_layout
 from .media import inspect_numbered_media
-from .premiere import export_premiere_xml
+from .premiere_camera_renders import create_camera_render_sequences_xml
 from .premiere_prepare import prepare_premiere_9up_xml
-from .rendering import (
-    current_timeline_name,
-    queue_segments_for_render,
-    segment_from_current_mark,
-)
-from .segments import (
-    CURRENT_RENDER_SETTINGS,
-    Segment,
-    load_segments,
-    save_segments,
-    segments_file_for_take,
-)
+from .rendering import current_timeline_name
 from .take import prepare_9up_take
 
 
 class MainWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
-        self.setWindowTitle("VP Driving Resolve Automation")
-        self.resize(1280, 820)
-        self.setMinimumSize(1180, 760)
+        self.setWindowTitle("VP Driving 9up TC Prep")
+        self.resize(1500, 820)
+        self.setMinimumSize(1360, 760)
 
-        self.segments: list[Segment] = []
         self._build_ui()
         self._apply_style()
-        self._log("준비되었습니다. Resolve 프로젝트를 열고 회차 폴더를 선택하세요.")
+        self._log("회차 폴더를 선택하면 카메라 번호를 스캔하고 Premiere용 9up TC XML을 만들 수 있습니다.")
 
     def _build_ui(self) -> None:
         root = QWidget()
         self.setCentralWidget(root)
         outer = QVBoxLayout(root)
-        outer.setContentsMargins(18, 18, 18, 18)
-        outer.setSpacing(14)
+        outer.setContentsMargins(20, 18, 20, 18)
+        outer.setSpacing(12)
 
         header = QHBoxLayout()
-        title = QLabel("VP Driving Resolve Automation")
-        title.setObjectName("Title")
-        subtitle = QLabel("회차 준비, 9up 레이아웃, 프리뷰 렌더, Premiere 전달용 XML을 한 곳에서 관리합니다.")
-        subtitle.setObjectName("Subtitle")
         title_box = QVBoxLayout()
+        title = QLabel("VP Driving 9up TC Prep")
+        title.setObjectName("Title")
+        subtitle = QLabel("번호가 붙은 9개 카메라 클립을 타임코드 기준 3x3 Premiere 시퀀스로 준비합니다.")
+        subtitle.setObjectName("Subtitle")
         title_box.addWidget(title)
         title_box.addWidget(subtitle)
         header.addLayout(title_box, 1)
-        self.resolve_status = QLabel("Resolve: 확인 전")
-        self.resolve_status.setObjectName("Pill")
-        header.addWidget(self.resolve_status)
+        self.status_label = QLabel("대기 중")
+        self.status_label.setObjectName("Pill")
+        header.addWidget(self.status_label)
         outer.addLayout(header)
 
-        grid = QGridLayout()
-        grid.setSpacing(14)
-        outer.addLayout(grid, 1)
+        body = QHBoxLayout()
+        body.setSpacing(14)
+        outer.addLayout(body, 1)
 
-        grid.addWidget(self._build_take_panel(), 0, 0)
-        grid.addWidget(self._build_sync_panel(), 0, 1)
-        grid.addWidget(self._build_segments_panel(), 1, 0, 1, 2)
-        grid.addWidget(self._build_render_panel(), 0, 2, 2, 1)
-        grid.setColumnStretch(0, 1)
-        grid.setColumnStretch(1, 1)
-        grid.setColumnStretch(2, 1)
-        grid.setRowStretch(1, 1)
+        body.addWidget(self._build_folder_panel(), 4)
+        body.addWidget(self._build_layout_panel(), 3)
+        body.addWidget(self._build_output_panel(), 3)
 
         self.log = QTextEdit()
         self.log.setReadOnly(True)
         self.log.setObjectName("Log")
-        self.log.setMinimumHeight(120)
+        self.log.setMinimumHeight(76)
+        self.log.setMaximumHeight(96)
         outer.addWidget(self.log)
 
-    def _build_take_panel(self) -> QGroupBox:
-        group = QGroupBox("회차 준비")
+    def _build_folder_panel(self) -> QGroupBox:
+        group = QGroupBox("회차 폴더")
+        group.setMinimumWidth(560)
+        group.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         layout = QVBoxLayout(group)
+        layout.setSpacing(12)
 
         folder_row = QHBoxLayout()
         self.take_folder_edit = QLineEdit()
-        self.take_folder_edit.setPlaceholderText("번호가 붙은 9개 카메라 클립 폴더")
+        self.take_folder_edit.setPlaceholderText("예: /Volumes/drive/take_001")
         browse = QPushButton("폴더 선택")
+        browse.setMinimumWidth(92)
         browse.clicked.connect(self.choose_take_folder)
-        scan = QPushButton("스캔")
+        scan = QPushButton("다시 스캔")
+        scan.setMinimumWidth(92)
         scan.clicked.connect(self.scan_take_folder)
         folder_row.addWidget(self.take_folder_edit, 1)
         folder_row.addWidget(browse)
         folder_row.addWidget(scan)
         layout.addLayout(folder_row)
 
-        form = QFormLayout()
-        self.take_timeline_edit = QLineEdit(DEFAULT_TIMELINE_NAME)
-        self.width_spin = QSpinBox()
-        self.width_spin.setRange(320, 16384)
-        self.width_spin.setValue(DEFAULT_WIDTH)
-        self.height_spin = QSpinBox()
-        self.height_spin.setRange(240, 16384)
-        self.height_spin.setValue(DEFAULT_HEIGHT)
-        resolution_row = QHBoxLayout()
-        resolution_row.addWidget(self.width_spin)
-        resolution_row.addWidget(QLabel("x"))
-        resolution_row.addWidget(self.height_spin)
-        form.addRow("타임라인 이름", self.take_timeline_edit)
-        form.addRow("해상도", resolution_row)
-        layout.addLayout(form)
-
-        self.apply_layout_check = QCheckBox("준비 후 9up 레이아웃 바로 적용")
-        self.apply_layout_check.setChecked(True)
-        layout.addWidget(self.apply_layout_check)
+        help_label = QLabel("파일명 앞 번호로 카메라를 감지합니다. 필요한 번호: 02, 03, 04, 06, 08, 09, 10, 12, 14")
+        help_label.setObjectName("Help")
+        help_label.setWordWrap(True)
+        layout.addWidget(help_label)
 
         self.camera_table = QTableWidget(0, 3)
         self.camera_table.setHorizontalHeaderLabels(["카메라", "상태", "파일"])
+        self.camera_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeToContents)
+        self.camera_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeToContents)
         self.camera_table.horizontalHeader().setSectionResizeMode(2, QHeaderView.Stretch)
         self.camera_table.verticalHeader().setVisible(False)
+        self.camera_table.setAlternatingRowColors(True)
         self.camera_table.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.camera_table.setSelectionMode(QAbstractItemView.NoSelection)
+        self.camera_table.setMinimumHeight(420)
         layout.addWidget(self.camera_table, 1)
+        self._fill_camera_table_pending()
 
-        resolve_prepare = QPushButton("Resolve 회차 준비")
-        resolve_prepare.setObjectName("Primary")
-        resolve_prepare.clicked.connect(self.prepare_take)
-        layout.addWidget(resolve_prepare)
-
-        premiere_help = QLabel("타임코드 기준 9트랙 싱크 + 9up 프리뷰 시퀀스를 Premiere용으로 만듭니다.")
-        premiere_help.setObjectName("Help")
-        layout.addWidget(premiere_help)
-
-        premiere_prepare = QPushButton("Premiere 회차 준비")
-        premiere_prepare.setObjectName("Primary")
-        premiere_prepare.clicked.connect(self.prepare_premiere_take)
-        layout.addWidget(premiere_prepare)
         return group
 
-    def _build_sync_panel(self) -> QGroupBox:
-        group = QGroupBox("싱크 / 레이아웃")
+    def _build_layout_panel(self) -> QGroupBox:
+        group = QGroupBox("9up 배치")
+        group.setMinimumWidth(360)
+        group.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         layout = QVBoxLayout(group)
-
-        note = QLabel(
-            "1. 회차 타임라인 준비 후 Resolve에서 클립 전체 선택\n"
-            "2. Clip > Auto Align Clips > Based on Waveform 실행\n"
-            f"3. 기준 카메라는 {DEFAULT_SYNC_REFERENCE_CAMERA}입니다. 싱크 확인 후 9up 배치를 적용"
-        )
-        note.setObjectName("Help")
-        layout.addWidget(note)
-
-        self.layout_timeline_edit = QLineEdit(DEFAULT_TIMELINE_NAME)
-        layout.addWidget(QLabel("레이아웃 적용 타임라인"))
-        layout.addWidget(self.layout_timeline_edit)
-
-        buttons = QHBoxLayout()
-        current = QPushButton("현재 Resolve 타임라인 읽기")
-        current.clicked.connect(self.load_current_timeline_name)
-        layout_button = QPushButton("9up 레이아웃 적용")
-        layout_button.setObjectName("Primary")
-        layout_button.clicked.connect(self.apply_layout)
-        buttons.addWidget(current)
-        buttons.addWidget(layout_button)
-        layout.addLayout(buttons)
+        layout.setContentsMargins(18, 22, 18, 18)
+        layout.setSpacing(0)
 
         map_box = QFrame()
         map_box.setObjectName("GridMap")
+        map_box.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         map_layout = QGridLayout(map_box)
+        map_layout.setContentsMargins(12, 12, 12, 12)
+        map_layout.setSpacing(10)
         positions = [
             ["10", "12", "02"],
             ["09", "14", "03"],
@@ -197,102 +149,175 @@ class MainWindow(QMainWindow):
         ]
         for y, row in enumerate(positions):
             for x, camera in enumerate(row):
-                label = QLabel(camera)
-                label.setAlignment(Qt.AlignCenter)
-                label.setObjectName("GridCell")
-                map_layout.addWidget(label, y, x)
+                cell = QLabel(camera)
+                cell.setAlignment(Qt.AlignCenter)
+                cell.setObjectName("GridCell")
+                cell.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+                map_layout.addWidget(cell, y, x)
+        for index in range(3):
+            map_layout.setColumnStretch(index, 1)
+            map_layout.setRowStretch(index, 1)
         layout.addWidget(map_box, 1)
+
         return group
 
-    def _build_segments_panel(self) -> QGroupBox:
-        group = QGroupBox("사용 구간")
+    def _build_output_panel(self) -> QGroupBox:
+        group = QGroupBox("생성 및 경로 지정")
+        group.setMinimumWidth(420)
+        group.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         layout = QVBoxLayout(group)
+        layout.setSpacing(14)
 
-        controls = QHBoxLayout()
-        self.segment_name_edit = QLineEdit()
-        self.segment_name_edit.setPlaceholderText("구간명 예: 출발_01")
-        add = QPushButton("현재 In/Out 추가")
-        add.setObjectName("Primary")
-        add.clicked.connect(self.add_current_segment)
-        delete = QPushButton("삭제")
-        delete.clicked.connect(self.delete_selected_segment)
-        up = QPushButton("위로")
-        up.clicked.connect(lambda: self.move_segment(-1))
-        down = QPushButton("아래로")
-        down.clicked.connect(lambda: self.move_segment(1))
-        controls.addWidget(QLabel("구간명"))
-        controls.addWidget(self.segment_name_edit, 1)
-        controls.addWidget(add)
-        controls.addWidget(delete)
-        controls.addWidget(up)
-        controls.addWidget(down)
-        layout.addLayout(controls)
+        settings_layout = QHBoxLayout()
+        settings_layout.setSpacing(8)
+        self.width_spin = QSpinBox()
+        self.width_spin.setRange(320, 16384)
+        self.width_spin.setValue(DEFAULT_WIDTH)
+        self.width_spin.setMinimumHeight(34)
+        self.width_spin.setMinimumWidth(108)
+        self.height_spin = QSpinBox()
+        self.height_spin.setRange(240, 16384)
+        self.height_spin.setValue(DEFAULT_HEIGHT)
+        self.height_spin.setMinimumHeight(34)
+        self.height_spin.setMinimumWidth(108)
+        settings_layout.addWidget(QLabel("해상도"))
+        settings_layout.addWidget(self.width_spin)
+        settings_layout.addWidget(QLabel("x"))
+        settings_layout.addWidget(self.height_spin)
+        settings_layout.addStretch(1)
+        layout.addLayout(settings_layout)
 
-        self.segment_table = QTableWidget(0, 6)
-        self.segment_table.setHorizontalHeaderLabels(["#", "구간명", "In", "Out", "길이", "타임라인"])
-        self.segment_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
-        self.segment_table.horizontalHeader().setSectionResizeMode(5, QHeaderView.Stretch)
-        self.segment_table.verticalHeader().setVisible(False)
-        self.segment_table.setEditTriggers(QTableWidget.NoEditTriggers)
-        self.segment_table.setSelectionBehavior(QTableWidget.SelectRows)
-        layout.addWidget(self.segment_table, 1)
+        output_row = QHBoxLayout()
+        output_row.setSpacing(8)
+        self.output_dir_edit = QLineEdit()
+        self.output_dir_edit.setPlaceholderText("기본값: 회차 폴더/outputs")
+        output_browse = QPushButton("저장 위치")
+        output_browse.setMinimumWidth(96)
+        output_browse.clicked.connect(self.choose_output_folder)
+        output_row.addWidget(self.output_dir_edit, 1)
+        output_row.addWidget(output_browse)
+        layout.addLayout(output_row)
+
+        tabs = QTabWidget()
+        tabs.addTab(self._build_prepare_tab(), "9up 준비")
+        tabs.addTab(self._build_camera_render_tab(), "원본 렌더")
+        layout.addWidget(tabs, 1)
+
         return group
 
-    def _build_render_panel(self) -> QGroupBox:
-        group = QGroupBox("출력")
-        layout = QVBoxLayout(group)
+    def _build_prepare_tab(self) -> QWidget:
+        tab = QWidget()
+        layout = QVBoxLayout(tab)
+        layout.setContentsMargins(0, 12, 0, 0)
+        layout.setSpacing(12)
 
-        render_row = QHBoxLayout()
-        self.render_dir_edit = QLineEdit()
-        self.render_dir_edit.setPlaceholderText("출력 저장 폴더")
-        render_browse = QPushButton("선택")
-        render_browse.clicked.connect(self.choose_render_folder)
-        render_row.addWidget(self.render_dir_edit, 1)
-        render_row.addWidget(render_browse)
-        layout.addLayout(render_row)
+        resolve_label = QLabel("Resolve")
+        resolve_label.setObjectName("SectionLabel")
+        layout.addWidget(resolve_label)
 
-        xml_help = QLabel("Premiere 실제 렌더용: 싱크된 Resolve 타임라인을 FCP 7 XML로 내보냅니다.")
-        xml_help.setObjectName("Help")
-        layout.addWidget(xml_help)
+        self.timeline_name_edit = QLineEdit(DEFAULT_TIMELINE_NAME)
+        self.timeline_name_edit.setPlaceholderText("Resolve 타임라인 이름")
+        layout.addWidget(self.timeline_name_edit)
 
-        xml_button = QPushButton("Premiere XML 내보내기")
-        xml_button.setObjectName("Primary")
-        xml_button.clicked.connect(self.export_premiere_xml)
-        layout.addWidget(xml_button)
+        self.apply_layout_check = QCheckBox("회차 준비 후 9up 바로 적용")
+        self.apply_layout_check.setChecked(True)
+        layout.addWidget(self.apply_layout_check)
 
-        self.last_premiere_xml_edit = QLineEdit()
-        self.last_premiere_xml_edit.setReadOnly(True)
-        self.last_premiere_xml_edit.setPlaceholderText("최근 생성된 Premiere XML")
-        layout.addWidget(self.last_premiere_xml_edit)
+        resolve_prepare = QPushButton("Resolve 회차 준비")
+        resolve_prepare.setObjectName("Primary")
+        resolve_prepare.setMinimumHeight(40)
+        resolve_prepare.clicked.connect(self.prepare_resolve_take)
+        layout.addWidget(resolve_prepare)
 
-        reveal_button = QPushButton("Finder에서 보기")
-        reveal_button.clicked.connect(self.reveal_last_premiere_xml)
-        layout.addWidget(reveal_button)
+        resolve_buttons = QHBoxLayout()
+        current = QPushButton("현재 타임라인")
+        current.clicked.connect(self.load_current_resolve_timeline)
+        layout_button = QPushButton("9up 적용")
+        layout_button.clicked.connect(self.apply_resolve_layout)
+        resolve_buttons.addWidget(current)
+        resolve_buttons.addWidget(layout_button)
+        layout.addLayout(resolve_buttons)
 
-        preview_label = QLabel("Resolve 9up 프리뷰 렌더")
-        preview_label.setObjectName("SectionLabel")
-        layout.addWidget(preview_label)
+        premiere_label = QLabel("Premiere")
+        premiere_label.setObjectName("SectionLabel")
+        layout.addWidget(premiere_label)
 
-        self.render_preset_combo = QComboBox()
-        self.render_preset_combo.setEditable(True)
-        self.render_preset_combo.addItem(CURRENT_RENDER_SETTINGS)
-        layout.addWidget(QLabel("프리뷰 렌더 프리셋"))
-        layout.addWidget(self.render_preset_combo)
+        self.open_premiere_check = QCheckBox("생성 후 Premiere Pro 2026으로 열기")
+        self.open_premiere_check.setChecked(True)
+        layout.addWidget(self.open_premiere_check)
 
-        self.start_render_check = QCheckBox("프리뷰 큐 등록 후 바로 렌더 시작")
-        self.start_render_check.setChecked(False)
-        layout.addWidget(self.start_render_check)
+        generate = QPushButton("Premiere 9up TC 준비")
+        generate.setObjectName("Primary")
+        generate.setMinimumHeight(42)
+        generate.clicked.connect(self.prepare_premiere_take)
+        layout.addWidget(generate)
 
-        filename_hint = QLabel("{take_name}_{segment_index}_{segment_name}_9up_preview")
-        filename_hint.setObjectName("Help")
-        layout.addWidget(filename_hint)
-
-        queue = QPushButton("전체 구간 9up 프리뷰 렌더 큐 등록")
-        queue.setObjectName("Primary")
-        queue.clicked.connect(self.queue_render_jobs)
-        layout.addWidget(queue)
+        self.last_xml_edit = QLineEdit()
+        self.last_xml_edit.setReadOnly(True)
+        self.last_xml_edit.setPlaceholderText("최근 생성된 XML")
+        result_row = QHBoxLayout()
+        result_row.setSpacing(8)
+        result_row.addWidget(self.last_xml_edit, 1)
+        reveal = QPushButton("Finder")
+        reveal.setMinimumWidth(76)
+        reveal.clicked.connect(self.reveal_last_xml)
+        result_row.addWidget(reveal)
+        layout.addLayout(result_row)
+        note = QLabel("출력: 회차폴더/outputs/{take_name}_premiere_9up.xml")
+        note.setObjectName("Help")
+        note.setWordWrap(True)
+        layout.addWidget(note)
         layout.addStretch(1)
-        return group
+        return tab
+
+    def _build_camera_render_tab(self) -> QWidget:
+        tab = QWidget()
+        layout = QVBoxLayout(tab)
+        layout.setContentsMargins(0, 12, 0, 0)
+        layout.setSpacing(12)
+
+        help_label = QLabel("Premiere에서 In/Out을 잡은 9up 시퀀스를 XML로 내보낸 뒤 선택하세요.")
+        help_label.setObjectName("Help")
+        help_label.setWordWrap(True)
+        layout.addWidget(help_label)
+
+        source_xml_row = QHBoxLayout()
+        source_xml_row.setSpacing(8)
+        self.synced_xml_edit = QLineEdit()
+        self.synced_xml_edit.setPlaceholderText("In/Out 잡은 Premiere XML")
+        synced_browse = QPushButton("XML")
+        synced_browse.setMinimumWidth(76)
+        synced_browse.clicked.connect(self.choose_synced_xml)
+        source_xml_row.addWidget(self.synced_xml_edit, 1)
+        source_xml_row.addWidget(synced_browse)
+        layout.addLayout(source_xml_row)
+
+        self.render_name_edit = QLineEdit()
+        self.render_name_edit.setPlaceholderText("렌더 이름 예: 주행구간01")
+        layout.addWidget(self.render_name_edit)
+
+        inout_row = QHBoxLayout()
+        inout_row.setSpacing(8)
+        self.render_in_edit = QLineEdit()
+        self.render_in_edit.setPlaceholderText("In 프레임/TC")
+        self.render_out_edit = QLineEdit()
+        self.render_out_edit.setPlaceholderText("Out 프레임/TC")
+        inout_row.addWidget(self.render_in_edit)
+        inout_row.addWidget(self.render_out_edit)
+        layout.addLayout(inout_row)
+
+        inout_help = QLabel("Premiere XML은 In/Out을 저장하지 않는 경우가 많습니다. 비우면 XML 전체 구간을 사용합니다.")
+        inout_help.setObjectName("Help")
+        inout_help.setWordWrap(True)
+        layout.addWidget(inout_help)
+
+        camera_render = QPushButton("카메라별 원본 시퀀스 생성")
+        camera_render.setMinimumHeight(40)
+        camera_render.clicked.connect(self.create_camera_render_sequences)
+        layout.addWidget(camera_render)
+        layout.addStretch(1)
+
+        return tab
 
     def _apply_style(self) -> None:
         self.setStyleSheet(
@@ -307,13 +332,15 @@ class MainWindow(QMainWindow):
                 font-weight: 700;
             }
             QGroupBox::title { subcontrol-origin: margin; left: 12px; padding: 0 6px; }
-            QLineEdit, QSpinBox, QComboBox {
+            QLineEdit, QSpinBox {
                 background: #101318;
                 border: 1px solid #3d4654;
                 border-radius: 6px;
                 padding: 7px;
                 color: #f4f7fb;
+                min-height: 20px;
             }
+            QSpinBox::up-button, QSpinBox::down-button { width: 18px; }
             QPushButton {
                 background: #303642;
                 border: 1px solid #424b59;
@@ -322,20 +349,52 @@ class MainWindow(QMainWindow):
                 font-weight: 650;
             }
             QPushButton:hover { background: #3b4452; }
-            QPushButton#Primary { background: #2563eb; border-color: #2563eb; color: white; }
+            QPushButton#Primary {
+                background: #2563eb;
+                border-color: #2563eb;
+                color: white;
+                padding: 11px 14px;
+            }
             QPushButton#Primary:hover { background: #1d4ed8; }
-            QLabel#Title { font-size: 24px; font-weight: 800; }
+            QCheckBox { spacing: 8px; color: #d8dee8; }
+            QTabWidget::pane {
+                border: 1px solid #343b46;
+                border-radius: 6px;
+                top: -1px;
+            }
+            QTabBar::tab {
+                background: #303642;
+                border: 1px solid #424b59;
+                border-bottom: none;
+                border-top-left-radius: 6px;
+                border-top-right-radius: 6px;
+                padding: 8px 14px;
+                margin-right: 4px;
+            }
+            QTabBar::tab:selected { background: #2563eb; color: white; }
+            QLabel#Title { font-size: 26px; font-weight: 800; }
             QLabel#Subtitle, QLabel#Help { color: #b9c2cf; line-height: 145%; }
-            QLabel#SectionLabel { color: #f4f7fb; font-weight: 800; margin-top: 12px; }
+            QLabel#SectionLabel { color: #f4f7fb; font-weight: 800; margin-top: 8px; }
             QLabel#Pill {
-                background: #20242b;
+                background: #101318;
                 border: 1px solid #343b46;
                 border-radius: 12px;
                 padding: 8px 12px;
                 color: #b9c2cf;
             }
-            QFrame#GridMap { background: #151a21; border: 1px solid #343b46; border-radius: 8px; }
-            QLabel#GridCell { background: #2a303a; border-radius: 6px; font-size: 20px; font-weight: 800; }
+            QFrame#GridMap, QFrame#Settings {
+                background: #151a21;
+                border: 1px solid #343b46;
+                border-radius: 8px;
+            }
+            QLabel#GridCell {
+                background: #2a303a;
+                border: 1px solid #3c4654;
+                border-radius: 6px;
+                color: #f4f7fb;
+                font-size: 44px;
+                font-weight: 800;
+            }
             QTableWidget {
                 background: #11151b;
                 alternate-background-color: #171c24;
@@ -344,6 +403,7 @@ class MainWindow(QMainWindow):
                 border-radius: 6px;
             }
             QHeaderView::section { background: #29303a; color: #f4f7fb; padding: 6px; border: none; }
+            QTableWidget::item { padding: 6px; }
             QTextEdit#Log {
                 background: #0b0f14;
                 border: 1px solid #343b46;
@@ -355,17 +415,34 @@ class MainWindow(QMainWindow):
             """
         )
 
+    def _fill_camera_table_pending(self) -> None:
+        self.camera_table.setRowCount(len(CAMERA_ORDER))
+        for row, camera in enumerate(CAMERA_ORDER):
+            self.camera_table.setItem(row, 0, QTableWidgetItem(camera))
+            self.camera_table.setItem(row, 1, QTableWidgetItem("대기"))
+            self.camera_table.setItem(row, 2, QTableWidgetItem(""))
+            self.camera_table.setRowHeight(row, 38)
+
     def choose_take_folder(self) -> None:
         folder = QFileDialog.getExistingDirectory(self, "회차 폴더 선택", str(Path.home()))
         if not folder:
             return
         self.take_folder_edit.setText(folder)
-        take_name = Path(folder).name
-        self.take_timeline_edit.setText(f"{take_name}_9up_preview")
-        self.layout_timeline_edit.setText(f"{take_name}_9up_preview")
-        self.render_dir_edit.setText(str(Path(folder) / "outputs"))
+        self.output_dir_edit.setText(str(Path(folder) / "outputs"))
+        self.timeline_name_edit.setText(f"{Path(folder).name}_9up_preview")
         self.scan_take_folder()
-        self.load_segments_for_take()
+
+    def choose_output_folder(self) -> None:
+        start = self.output_dir_edit.text().strip() or self.take_folder_edit.text().strip() or str(Path.home())
+        folder = QFileDialog.getExistingDirectory(self, "XML 저장 폴더 선택", start)
+        if folder:
+            self.output_dir_edit.setText(folder)
+
+    def choose_synced_xml(self) -> None:
+        start = self.output_dir_edit.text().strip() or self.take_folder_edit.text().strip() or str(Path.home())
+        path, _selected_filter = QFileDialog.getOpenFileName(self, "In/Out 적용된 Premiere XML 선택", start, "XML (*.xml)")
+        if path:
+            self.synced_xml_edit.setText(path)
 
     def scan_take_folder(self) -> None:
         folder = self._take_folder()
@@ -381,40 +458,42 @@ class MainWindow(QMainWindow):
             self.camera_table.setItem(row, 0, QTableWidgetItem(status.camera))
             self.camera_table.setItem(row, 1, QTableWidgetItem(label))
             self.camera_table.setItem(row, 2, QTableWidgetItem(file_text))
-        missing = [s.camera for s in statuses if s.status == "missing"]
-        duplicate = [s.camera for s in statuses if s.status == "duplicate"]
+            self.camera_table.setRowHeight(row, 38)
+
+        missing = [status.camera for status in statuses if status.status == "missing"]
+        duplicate = [status.camera for status in statuses if status.status == "duplicate"]
+        if missing or duplicate:
+            self.status_label.setText("확인 필요")
+        else:
+            self.status_label.setText("9개 감지")
         self._log(f"카메라 스캔 완료. 누락={missing or '없음'}, 중복={duplicate or '없음'}")
 
-    def load_segments_for_take(self) -> None:
-        folder = self._take_folder()
-        if folder is None:
-            return
-        path = segments_file_for_take(folder, folder.name)
-        self.segments = load_segments(path)
-        self._refresh_segment_table()
-        self._log(f"구간 파일 로드: {path} ({len(self.segments)}개)")
-
-    def save_segments_for_take(self) -> None:
-        folder = self._take_folder()
-        if folder is None:
-            return
-        timeline_name = self.layout_timeline_edit.text().strip() or DEFAULT_TIMELINE_NAME
-        path = segments_file_for_take(folder, folder.name)
-        save_segments(path, folder.name, timeline_name, self.segments)
-        self._log(f"구간 저장: {path}")
-
-    def choose_render_folder(self) -> None:
-        folder = QFileDialog.getExistingDirectory(self, "출력 저장 폴더 선택", self.render_dir_edit.text() or str(Path.home()))
-        if folder:
-            self.render_dir_edit.setText(folder)
-
-    def prepare_take(self) -> None:
+    def prepare_premiere_take(self) -> None:
         folder = self._take_folder(required=True)
         if folder is None:
             return
-        timeline_name = self.take_timeline_edit.text().strip() or folder.name
+        output_text = self.output_dir_edit.text().strip()
+        output_dir = Path(output_text).expanduser() if output_text else folder / "outputs"
+
         self._run_task(
-            "회차 타임라인 준비",
+            "Premiere 9up TC 준비",
+            lambda: prepare_premiere_9up_xml(
+                folder,
+                output_dir=output_dir,
+                width=self.width_spin.value(),
+                height=self.height_spin.value(),
+                open_in_premiere=self.open_premiere_check.isChecked(),
+            ),
+            self._after_premiere_prepare,
+        )
+
+    def prepare_resolve_take(self) -> None:
+        folder = self._take_folder(required=True)
+        if folder is None:
+            return
+        timeline_name = self.timeline_name_edit.text().strip() or f"{folder.name}_9up_preview"
+        self._run_task(
+            "Resolve 회차 준비",
             lambda: prepare_9up_take(
                 folder,
                 timeline_name=timeline_name,
@@ -422,158 +501,87 @@ class MainWindow(QMainWindow):
                 height=self.height_spin.value(),
                 apply_layout=self.apply_layout_check.isChecked(),
             ),
-            lambda result: self._after_prepare(result),
+            self._after_resolve_prepare,
         )
 
-    def prepare_premiere_take(self) -> None:
-        folder = self._take_folder(required=True)
-        if folder is None:
-            return
-        target_text = self.render_dir_edit.text().strip()
-        target = Path(target_text).expanduser() if target_text else folder / "outputs"
+    def _after_resolve_prepare(self, result) -> None:
+        self.timeline_name_edit.setText(result.timeline_name)
+        self.status_label.setText("Resolve 준비 완료")
+        self._log(
+            "Resolve 회차 준비 완료: "
+            f"timeline={result.timeline_name} / bin={result.bin_name} / "
+            f"clips={len(result.imported_cameras)} / missing={result.missing_cameras or '없음'}"
+        )
+
+    def load_current_resolve_timeline(self) -> None:
         self._run_task(
-            "Premiere 회차 준비",
-            lambda: prepare_premiere_9up_xml(
-                folder,
-                output_dir=target,
-                width=self.width_spin.value(),
-                height=self.height_spin.value(),
-                open_in_premiere=True,
-            ),
-            self._after_premiere_prepare,
+            "현재 Resolve 타임라인 읽기",
+            current_timeline_name,
+            lambda name: (self.timeline_name_edit.setText(str(name)), self._log(f"현재 Resolve 타임라인: {name}")),
+        )
+
+    def apply_resolve_layout(self) -> None:
+        timeline_name = self.timeline_name_edit.text().strip() or DEFAULT_TIMELINE_NAME
+        self._run_task(
+            "Resolve 9up 적용",
+            lambda: apply_9up_layout(timeline_name, width=self.width_spin.value(), height=self.height_spin.value()),
+            lambda result: self._log(f"Resolve 9up 적용 완료: applied={len(result.applied)}, skipped={len(result.skipped)}"),
         )
 
     def _after_premiere_prepare(self, result) -> None:
-        self.last_premiere_xml_edit.setText(str(result.xml_path))
+        self.last_xml_edit.setText(str(result.xml_path))
+        self.synced_xml_edit.setText(str(result.xml_path))
+        audio_clips = sum(1 for clip in result.clips if clip.audio_channels)
+        self.status_label.setText("XML 생성 완료")
         self._log(
-            "Premiere 회차 준비 완료: "
-            f"{result.xml_path} / clips={len(result.clips)} / "
+            "Premiere XML 생성 완료: "
+            f"{result.xml_path} / clips={len(result.clips)} / audio={audio_clips} / "
             f"missing={result.missing_cameras or '없음'} / opened={result.opened}"
         )
 
-    def _after_prepare(self, result) -> None:
-        self.layout_timeline_edit.setText(result.timeline_name)
-        self.resolve_status.setText("Resolve: 준비 완료")
-        self._log(f"완료: {result.timeline_name}, bin={result.bin_name}, imported={result.imported_cameras}, missing={result.missing_cameras}")
-
-    def load_current_timeline_name(self) -> None:
+    def create_camera_render_sequences(self) -> None:
+        source_text = self.synced_xml_edit.text().strip() or self.last_xml_edit.text().strip()
+        if not source_text:
+            self._warn("In/Out을 잡고 Premiere에서 내보낸 XML을 선택하세요.")
+            return
+        render_name = self.render_name_edit.text().strip()
+        if not render_name:
+            self._warn("렌더 이름을 입력하세요. 예: 주행구간01")
+            return
+        output_text = self.output_dir_edit.text().strip()
+        output_dir = Path(output_text).expanduser() if output_text else Path(source_text).expanduser().parent
         self._run_task(
-            "현재 타임라인 읽기",
-            current_timeline_name,
-            lambda name: (self.layout_timeline_edit.setText(str(name)), self._log(f"현재 타임라인: {name}")),
-        )
-
-    def apply_layout(self) -> None:
-        timeline_name = self.layout_timeline_edit.text().strip() or DEFAULT_TIMELINE_NAME
-        self._run_task(
-            "9up 레이아웃 적용",
-            lambda: apply_9up_layout(timeline_name, width=self.width_spin.value(), height=self.height_spin.value()),
-            lambda result: self._log(f"9up 적용 완료: applied={len(result.applied)}, skipped={len(result.skipped)}"),
-        )
-
-    def add_current_segment(self) -> None:
-        folder = self._take_folder(required=True)
-        if folder is None:
-            return
-        segment_name = self.segment_name_edit.text().strip() or f"segment_{len(self.segments) + 1:02d}"
-        preset = self.render_preset_combo.currentText().strip() or CURRENT_RENDER_SETTINGS
-        timeline_name = self.layout_timeline_edit.text().strip() or DEFAULT_TIMELINE_NAME
-        self._run_task(
-            "현재 In/Out 추가",
-            lambda: segment_from_current_mark(folder.name, segment_name, preset, timeline_name=timeline_name),
-            self._after_add_segment,
-        )
-
-    def _after_add_segment(self, segment: Segment) -> None:
-        self.segments.append(segment)
-        self.segment_name_edit.clear()
-        self._refresh_segment_table()
-        self.save_segments_for_take()
-        self._log(f"구간 추가: {segment.segment_name} ({segment.in_timecode} - {segment.out_timecode})")
-
-    def delete_selected_segment(self) -> None:
-        row = self.segment_table.currentRow()
-        if row < 0 or row >= len(self.segments):
-            return
-        removed = self.segments.pop(row)
-        self._refresh_segment_table()
-        self.save_segments_for_take()
-        self._log(f"구간 삭제: {removed.segment_name}")
-
-    def move_segment(self, offset: int) -> None:
-        row = self.segment_table.currentRow()
-        target = row + offset
-        if row < 0 or target < 0 or target >= len(self.segments):
-            return
-        self.segments[row], self.segments[target] = self.segments[target], self.segments[row]
-        self._refresh_segment_table()
-        self.segment_table.selectRow(target)
-        self.save_segments_for_take()
-
-    def queue_render_jobs(self) -> None:
-        if not self.segments:
-            self._warn("프리뷰 렌더할 구간이 없습니다.")
-            return
-        target_text = self.render_dir_edit.text().strip()
-        if not target_text:
-            self._warn("출력 저장 폴더를 선택하세요.")
-            return
-        target = Path(target_text).expanduser()
-        self._run_task(
-            "9up 프리뷰 렌더 큐 등록",
-            lambda: queue_segments_for_render(
-                self.segments,
-                target,
-                width=self.width_spin.value(),
-                height=self.height_spin.value(),
-                start_rendering=self.start_render_check.isChecked(),
+            "카메라별 원본 시퀀스 생성",
+            lambda: create_camera_render_sequences_xml(
+                Path(source_text),
+                render_name,
+                output_dir=output_dir,
+                mark_in=self.render_in_edit.text(),
+                mark_out=self.render_out_edit.text(),
+                open_in_premiere=self.open_premiere_check.isChecked(),
             ),
-            lambda result: self._log(f"9up 프리뷰 렌더 큐 등록 완료: jobs={result.job_ids}, started={result.started}"),
+            self._after_camera_render_sequences,
         )
 
-    def export_premiere_xml(self) -> None:
-        target_text = self.render_dir_edit.text().strip()
-        if not target_text:
-            self._warn("출력 저장 폴더를 선택하세요.")
-            return
-        folder = self._take_folder()
-        take_name = folder.name if folder else self.layout_timeline_edit.text().strip()
-        timeline_name = self.layout_timeline_edit.text().strip() or DEFAULT_TIMELINE_NAME
-        target = Path(target_text).expanduser()
-        self._run_task(
-            "Premiere XML 내보내기",
-            lambda: export_premiere_xml(timeline_name, target, take_name),
-            lambda result: self._after_resolve_premiere_export(result),
+    def _after_camera_render_sequences(self, result) -> None:
+        self.last_xml_edit.setText(str(result.xml_path))
+        self.status_label.setText("원본 시퀀스 생성 완료")
+        range_note = "전체 구간 사용" if result.used_full_range else f"In/Out={result.mark_in}-{result.mark_out}"
+        self._log(
+            "카메라별 원본 렌더 시퀀스 XML 생성 완료: "
+            f"{result.xml_path} / sequences={len(result.sequence_names)} / {range_note} / opened={result.opened}"
         )
 
-    def _after_resolve_premiere_export(self, result) -> None:
-        self.last_premiere_xml_edit.setText(str(result.path))
-        self._log(f"Premiere XML 내보내기 완료: {result.path} ({result.format_name})")
-
-    def reveal_last_premiere_xml(self) -> None:
-        path_text = self.last_premiere_xml_edit.text().strip()
+    def reveal_last_xml(self) -> None:
+        path_text = self.last_xml_edit.text().strip()
         if not path_text:
-            self._warn("최근 생성된 Premiere XML이 없습니다.")
+            self._warn("최근 생성된 XML이 없습니다.")
             return
         path = Path(path_text).expanduser()
         if not path.exists():
-            self._warn("Premiere XML 파일을 찾을 수 없습니다.")
+            self._warn("XML 파일을 찾을 수 없습니다.")
             return
         subprocess.run(["open", "-R", str(path)], check=False)
-
-    def _refresh_segment_table(self) -> None:
-        self.segment_table.setRowCount(len(self.segments))
-        for row, segment in enumerate(self.segments):
-            values = [
-                str(row + 1),
-                segment.segment_name,
-                segment.in_timecode,
-                segment.out_timecode,
-                segment.duration,
-                segment.timeline_name,
-            ]
-            for col, value in enumerate(values):
-                self.segment_table.setItem(row, col, QTableWidgetItem(value))
 
     def _take_folder(self, required: bool = False) -> Path | None:
         text = self.take_folder_edit.text().strip()
@@ -598,7 +606,7 @@ class MainWindow(QMainWindow):
             on_success(result)
         except Exception:
             trace = traceback.format_exc()
-            self.resolve_status.setText("Resolve: 오류")
+            self.status_label.setText("오류")
             self._log(f"[오류] {title}\n{trace}")
             QMessageBox.critical(self, title, trace.splitlines()[-1] if trace.splitlines() else trace)
         finally:

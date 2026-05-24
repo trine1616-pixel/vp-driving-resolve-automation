@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VP Driving 9up TC Prep 사용 매뉴얼</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #111318;
+      --panel: #1d222b;
+      --panel-2: #252c36;
+      --line: #3a4350;
+      --text: #f5f7fb;
+      --muted: #b8c2cf;
+      --blue: #2f6df6;
+      --warn: #f8c15a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 15px/1.65 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    }
+    main {
+      width: min(1120px, calc(100% - 40px));
+      margin: 0 auto;
+      padding: 42px 0 64px;
+    }
+    h1, h2, h3 { line-height: 1.25; margin: 0; }
+    h1 { font-size: 34px; letter-spacing: 0; }
+    h2 { font-size: 24px; margin-top: 42px; }
+    h3 { font-size: 18px; margin-top: 24px; }
+    p { margin: 10px 0 0; color: var(--muted); }
+    a { color: #8fb5ff; }
+    code {
+      background: #090c11;
+      border: 1px solid #303946;
+      border-radius: 5px;
+      color: #eaf0ff;
+      padding: 2px 6px;
+      white-space: nowrap;
+    }
+    pre {
+      background: #090c11;
+      border: 1px solid #303946;
+      border-radius: 8px;
+      padding: 14px 16px;
+      overflow: auto;
+    }
+    pre code {
+      border: 0;
+      padding: 0;
+      background: transparent;
+      white-space: pre;
+    }
+    .hero {
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 28px;
+    }
+    .tagline {
+      max-width: 760px;
+      font-size: 17px;
+      margin-top: 12px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-top: 22px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 16px;
+    }
+    .card strong {
+      display: block;
+      color: var(--text);
+      margin-bottom: 6px;
+    }
+    .shot {
+      margin-top: 18px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 12px;
+    }
+    .shot img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 6px;
+      border: 1px solid #05070a;
+    }
+    .caption {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+    ol, ul { padding-left: 22px; color: var(--muted); }
+    li { margin: 6px 0; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 14px;
+      overflow: hidden;
+      border-radius: 8px;
+    }
+    th, td {
+      border: 1px solid var(--line);
+      padding: 10px 12px;
+      text-align: left;
+      color: var(--muted);
+    }
+    th {
+      background: var(--panel-2);
+      color: var(--text);
+    }
+    .note {
+      border-left: 4px solid var(--warn);
+      background: rgba(248, 193, 90, 0.08);
+      padding: 12px 14px;
+      margin-top: 14px;
+      color: var(--muted);
+    }
+    .layout-map {
+      display: grid;
+      grid-template-columns: repeat(3, 90px);
+      gap: 8px;
+      margin-top: 14px;
+    }
+    .layout-map div {
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 16px 0;
+      text-align: center;
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .footer {
+      color: var(--muted);
+      border-top: 1px solid var(--line);
+      margin-top: 48px;
+      padding-top: 18px;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="hero">
+      <h1>VP Driving 9up TC Prep 사용 매뉴얼</h1>
+      <p class="tagline">
+        DJI 액션캠 9대의 드라이빙 플레이트 소스를 번호 기반으로 감지하고,
+        Resolve/Premiere용 9up 확인 타임라인과 Premiere 카메라별 원본 렌더 시퀀스를 준비하는 도구입니다.
+      </p>
+      <div class="grid">
+        <div class="card">
+          <strong>회차 폴더</strong>
+          <span>02, 03, 04, 06, 08, 09, 10, 12, 14 파일을 감지합니다.</span>
+        </div>
+        <div class="card">
+          <strong>9up 배치</strong>
+          <span>10/12/02, 09/14/03, 08/06/04 순서로 멀티뷰를 만듭니다.</span>
+        </div>
+        <div class="card">
+          <strong>생성 및 경로 지정</strong>
+          <span>Resolve 준비, Premiere 9up XML, 카메라별 원본 렌더 XML을 생성합니다.</span>
+        </div>
+      </div>
+    </section>
+
+    <h2>1. 설치와 실행</h2>
+    <p>처음 사용하는 PC에서는 프로젝트 루트에서 가상환경과 의존성을 준비합니다.</p>
+    <pre><code>cd /Users/trine/Documents/vp_driving
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt</code></pre>
+    <p>미디어 정보를 읽기 위해 <code>ffprobe</code>가 필요합니다. 없으면 Homebrew로 설치합니다.</p>
+    <pre><code>brew install ffmpeg</code></pre>
+    <p>앱 실행:</p>
+    <pre><code>cd /Users/trine/Documents/vp_driving/sync_analysis
+./launch_resolve_automation_gui.command</code></pre>
+
+    <h2>2. 파일 준비 규칙</h2>
+    <p>한 회차 폴더 안에 카메라 번호로 시작하는 원본 클립을 모읍니다.</p>
+    <table>
+      <thead>
+        <tr><th>카메라 번호</th><th>방향</th><th>예시 파일명</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>12</td><td>전방</td><td><code>12_DJI_....MP4</code></td></tr>
+        <tr><td>06</td><td>후방</td><td><code>06_DJI_....MP4</code></td></tr>
+        <tr><td>03</td><td>우측</td><td><code>03_DJI_....MP4</code></td></tr>
+        <tr><td>09</td><td>좌측</td><td><code>09_DJI_....MP4</code></td></tr>
+        <tr><td>02, 04, 08, 10, 14</td><td>대각/보조/천장</td><td><code>02_DJI_....MP4</code></td></tr>
+      </tbody>
+    </table>
+
+    <h2>3. 9up 준비 탭</h2>
+    <p>
+      <code>폴더 선택</code>을 누르면 9개 카메라가 감지됩니다.
+      오른쪽 <code>9up 준비</code> 탭에서 Resolve 또는 Premiere 준비 작업을 실행합니다.
+    </p>
+    <div class="shot">
+      <img src="assets/vp_9up_prepare_tab.png" alt="9up 준비 탭 화면">
+      <div class="caption">9up 준비 탭: Resolve 회차 준비, 현재 Resolve 타임라인 9up 적용, Premiere 9up TC XML 생성.</div>
+    </div>
+
+    <h3>9up 배치</h3>
+    <div class="layout-map" aria-label="9up camera layout">
+      <div>10</div><div>12</div><div>02</div>
+      <div>09</div><div>14</div><div>03</div>
+      <div>08</div><div>06</div><div>04</div>
+    </div>
+
+    <h3>Resolve 작업</h3>
+    <ol>
+      <li>Resolve 프로젝트를 열어둡니다.</li>
+      <li>회차 폴더를 선택합니다.</li>
+      <li><code>Resolve 회차 준비</code>를 누르면 원본 클립을 가져오고 9up 확인용 타임라인을 만듭니다.</li>
+      <li>이미 싱크를 맞춘 타임라인에 레이아웃만 다시 적용할 때는 <code>현재 타임라인</code> 후 <code>9up 적용</code>을 사용합니다.</li>
+    </ol>
+
+    <h3>Premiere 9up XML 생성</h3>
+    <ol>
+      <li>회차 폴더를 선택합니다.</li>
+      <li>해상도를 확인합니다. 기본값은 <code>3840 x 2880</code>입니다.</li>
+      <li><code>Premiere 9up TC 준비</code>를 누릅니다.</li>
+      <li><code>outputs/{take_name}_premiere_9up.xml</code>이 생성됩니다.</li>
+      <li>Premiere에서 XML을 열어 싱크를 확인하고 필요하면 미세조정합니다.</li>
+    </ol>
+
+    <h2>4. Premiere 원본 렌더 탭</h2>
+    <p>
+      이 탭은 9up 확인용 시퀀스가 아니라, 카메라별 원본 렌더를 걸기 위한 시퀀스를 만듭니다.
+      결과 XML에는 <code>02_segment_01</code>, <code>03_segment_01</code>처럼 카메라별 시퀀스가 생성됩니다.
+    </p>
+    <div class="shot">
+      <img src="assets/vp_original_render_tab.png" alt="Premiere 원본 렌더 탭 화면">
+      <div class="caption">원본 렌더 탭: Premiere에서 export한 싱크 XML, 렌더 이름, In/Out을 입력해 카메라별 원본 시퀀스를 생성합니다.</div>
+    </div>
+
+    <h3>작업 순서</h3>
+    <ol>
+      <li>Premiere에서 9up 시퀀스의 싱크를 미세조정합니다.</li>
+      <li><code>File &gt; Export &gt; Final Cut Pro XML...</code>로 싱크가 반영된 XML을 내보냅니다.</li>
+      <li>앱의 <code>원본 렌더</code> 탭에서 그 XML을 선택합니다.</li>
+      <li>렌더 이름을 입력합니다. 예: <code>segment_01</code></li>
+      <li>In/Out을 프레임 숫자 또는 타임코드로 입력합니다. 예: <code>14;24;00;04</code> / <code>14;25;00;00</code></li>
+      <li><code>카메라별 원본 시퀀스 생성</code>을 누릅니다.</li>
+      <li>생성된 XML을 Premiere에 import한 뒤 Media Encoder로 각 시퀀스를 렌더합니다.</li>
+    </ol>
+
+    <h3>In/Out 입력 주의</h3>
+    <div class="note">
+      Premiere의 FCP 7 XML은 사용자가 잡은 시퀀스 In/Out 점을 저장하지 않는 경우가 많습니다.
+      그래서 원본 렌더 탭에서 In/Out을 직접 입력합니다. 이 XML은 In/Out이 아니라,
+      Premiere에서 미세조정한 싱크 위치와 원본 파일 경로를 읽기 위해 필요합니다.
+    </div>
+    <div class="note">
+      세미콜론 타임코드(<code>;</code>)는 드롭프레임입니다.
+      59.94/60 DF에서는 10분 단위가 아닌 매 분 시작에서 <code>;00</code>부터 일부 프레임이 존재하지 않습니다.
+      예를 들어 <code>14;24;00;00</code>은 유효하지 않아 툴이 <code>14;24;00;04</code>로 스냅합니다.
+    </div>
+
+    <h2>5. 출력 결과</h2>
+    <table>
+      <thead>
+        <tr><th>기능</th><th>생성물</th><th>용도</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Premiere 9up TC 준비</td>
+          <td><code>{take_name}_premiere_9up.xml</code></td>
+          <td>9개 카메라를 TC 기준 3x3 멀티뷰로 확인</td>
+        </tr>
+        <tr>
+          <td>카메라별 원본 시퀀스 생성</td>
+          <td><code>{source}_{render_name}_camera_renders.xml</code></td>
+          <td>카메라별 원본 크롭 없는 렌더 시퀀스 생성</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>6. 문제 해결</h2>
+    <ul>
+      <li><strong>파일 가져오기 실패:</strong> 이전 버전에서 만든 camera_renders XML은 오디오 path가 빠질 수 있습니다. 새 버전으로 다시 생성하세요.</li>
+      <li><strong>In/Out이 안 맞음:</strong> Premiere XML에 In/Out이 저장되지 않을 수 있습니다. 원본 렌더 탭에서 직접 입력하세요.</li>
+      <li><strong>입력 TC와 출력 TC가 몇 프레임 다름:</strong> DF 타임코드의 존재하지 않는 프레임이면 가장 가까운 유효 프레임으로 스냅됩니다.</li>
+      <li><strong>기존 앱 화면이 그대로 보임:</strong> 떠 있는 Python 앱 창을 완전히 닫고 런처를 다시 실행하세요.</li>
+    </ul>
+
+    <div class="footer">
+      VP Driving 9up TC Prep 매뉴얼. 원본 영상, 프록시, 렌더 파일은 Git에 포함하지 않습니다.
+    </div>
+  </main>
+</body>
+</html>
