@@ -39,9 +39,9 @@ def current_timeline_name() -> str:
     return timeline.GetName()
 
 
-def read_current_mark() -> CurrentMarkResult:
+def read_current_mark(timeline_name: str | None = None) -> CurrentMarkResult:
     ctx = connect()
-    timeline = ctx.project.GetCurrentTimeline()
+    timeline = set_current_timeline(ctx.project, timeline_name) if timeline_name else ctx.project.GetCurrentTimeline()
     if timeline is None:
         raise RuntimeError("현재 Resolve 타임라인을 찾을 수 없습니다.")
 
@@ -69,8 +69,9 @@ def segment_from_current_mark(
     take_name: str,
     segment_name: str,
     render_preset: str = CURRENT_RENDER_SETTINGS,
+    timeline_name: str | None = None,
 ) -> Segment:
-    mark = read_current_mark()
+    mark = read_current_mark(timeline_name)
     return Segment(
         take_name=take_name,
         timeline_name=mark.timeline_name,

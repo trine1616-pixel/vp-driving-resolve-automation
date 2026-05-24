@@ -4,7 +4,7 @@ import traceback
 from pathlib import Path
 from typing import Callable
 
-from PySide6.QtCore import Qt, QThread, Signal
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -49,21 +49,6 @@ from .segments import (
 from .take import prepare_9up_take
 
 
-class TaskThread(QThread):
-    succeeded = Signal(object)
-    failed = Signal(str)
-
-    def __init__(self, fn: Callable[[], object]):
-        super().__init__()
-        self.fn = fn
-
-    def run(self) -> None:
-        try:
-            self.succeeded.emit(self.fn())
-        except Exception:
-            self.failed.emit(traceback.format_exc())
-
-
 class MainWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
@@ -72,8 +57,6 @@ class MainWindow(QMainWindow):
         self.setMinimumSize(1180, 760)
 
         self.segments: list[Segment] = []
-        self.threads: list[TaskThread] = []
-
         self._build_ui()
         self._apply_style()
         self._log("준비되었습니다. Resolve 프로젝트를 열고 회차 폴더를 선택하세요.")
@@ -151,7 +134,7 @@ class MainWindow(QMainWindow):
         layout.addLayout(form)
 
         self.apply_layout_check = QCheckBox("준비 후 9up 레이아웃 바로 적용")
-        self.apply_layout_check.setChecked(False)
+        self.apply_layout_check.setChecked(True)
         layout.addWidget(self.apply_layout_check)
 
         self.camera_table = QTableWidget(0, 3)
@@ -448,9 +431,10 @@ class MainWindow(QMainWindow):
             return
         segment_name = self.segment_name_edit.text().strip() or f"segment_{len(self.segments) + 1:02d}"
         preset = self.render_preset_combo.currentText().strip() or CURRENT_RENDER_SETTINGS
+        timeline_name = self.layout_timeline_edit.text().strip() or DEFAULT_TIMELINE_NAME
         self._run_task(
             "현재 In/Out 추가",
-            lambda: segment_from_current_mark(folder.name, segment_name, preset),
+            lambda: segment_from_current_mark(folder.name, segment_name, preset, timeline_name=timeline_name),
             self._after_add_segment,
         )
 
@@ -544,28 +528,21 @@ class MainWindow(QMainWindow):
 
     def _run_task(self, title: str, fn: Callable[[], object], on_success: Callable[[object], None]) -> None:
         self._log(f"[시작] {title}")
-        thread = TaskThread(fn)
-        self.threads.append(thread)
-
-        def success(result: object) -> None:
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        self.setEnabled(False)
+        QApplication.processEvents()
+        try:
+            result = fn()
             self._log(f"[완료] {title}")
             on_success(result)
-            self._cleanup_thread(thread)
-
-        def failed(trace: str) -> None:
+        except Exception:
+            trace = traceback.format_exc()
             self.resolve_status.setText("Resolve: 오류")
             self._log(f"[오류] {title}\n{trace}")
             QMessageBox.critical(self, title, trace.splitlines()[-1] if trace.splitlines() else trace)
-            self._cleanup_thread(thread)
-
-        thread.succeeded.connect(success)
-        thread.failed.connect(failed)
-        thread.start()
-
-    def _cleanup_thread(self, thread: TaskThread) -> None:
-        if thread in self.threads:
-            self.threads.remove(thread)
-        thread.deleteLater()
+        finally:
+            self.setEnabled(True)
+            QApplication.restoreOverrideCursor()
 
     def _warn(self, message: str) -> None:
         self._log(f"[확인 필요] {message}")
