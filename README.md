@@ -61,6 +61,22 @@ python3 -m venv .venv
 brew install ffmpeg
 ```
 
+## macOS 앱 빌드
+
+다른 Mac에 전달할 `.app`과 zip 파일은 아래 명령으로 만듭니다.
+
+```bash
+cd /Users/trine/Documents/vp_driving
+scripts/build_macos_app.sh
+```
+
+빌드 결과:
+
+- `dist/VP Driving 9up TC Prep.app`
+- `dist/VP_Driving_9up_TC_Prep_mac_arm64.zip`
+
+현재 빌드 스크립트는 실행한 Mac의 아키텍처로 앱을 만듭니다. Apple Silicon Mac에서 만들면 `arm64` 앱이 생성됩니다. Intel Mac용 앱이 필요하면 Intel Mac에서 같은 스크립트로 다시 빌드합니다.
+
 ## 범위
 
 현재 버전은 한 가지 작업 흐름에 집중합니다.

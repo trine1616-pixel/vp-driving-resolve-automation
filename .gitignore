@@ -3,6 +3,9 @@ __pycache__/
 *.py[cod]
 .venv/
 .pytest_cache/
+build/
+dist/
+*.spec
 
 # Source camera media and generated video
 sync_sample/

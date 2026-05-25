@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import sys
 from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
@@ -153,13 +154,8 @@ def _collect_clip_infos(files: list[Path]) -> list[PremiereClipInfo]:
 def _probe_media(path: Path) -> dict:
     result = subprocess.run(
         [
-            "ffprobe",
-            "-v",
-            "error",
-            "-show_streams",
-            "-show_format",
-            "-of",
-            "json",
+            _ffprobe_command(),
+            *_ffprobe_base_args(),
             str(path),
         ],
         check=True,
@@ -186,6 +182,27 @@ def _probe_media(path: Path) -> dict:
         "height": int(video_stream.get("height") or DEFAULT_HEIGHT),
         "audio_channels": int((audio_stream or {}).get("channels") or 0),
     }
+
+
+def _ffprobe_command() -> str:
+    bundle_root = getattr(sys, "_MEIPASS", None)
+    if bundle_root:
+        for relative in ("bin/ffprobe", "ffprobe"):
+            candidate = Path(bundle_root) / relative
+            if candidate.exists():
+                return str(candidate)
+    return "ffprobe"
+
+
+def _ffprobe_base_args() -> list[str]:
+    return [
+        "-v",
+        "error",
+        "-show_streams",
+        "-show_format",
+        "-of",
+        "json",
+    ]
 
 
 def timecode_to_frames(timecode: str) -> int:
